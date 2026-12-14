@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pillar I · Foundations (Ch 01–04) · COMP5411 CG Atlas</title>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Primary Navigation">
+      <a class="nav-brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
+            <line x1="12" y1="2" x2="12" y2="22"/>
+            <line x1="2" y1="8" x2="22" y2="16"/>
+          </svg>
+        </span>
+        <span>COMP5411 · CG Atlas</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="index.html">Atlas</a>
+        <a class="nav-link active" href="pillar-1-foundations.html">I. Foundations</a>
+        <a class="nav-link" href="pillar-2-pipeline.html">II. Pipeline</a>
+        <a class="nav-link" href="pillar-3-realtime-advanced.html">III. Advanced RT</a>
+        <a class="nav-link" href="pillar-4-geometry.html">IV. Geometry</a>
+        <a class="nav-link" href="problems.html">Problem Lab</a>
+        <a class="nav-link" href="dictionary.html">Dictionary</a>
+      </div>
+      <div class="nav-actions">
+        <button type="button" class="btn-notation" data-open-notation>Dict / Notes <kbd>N</kbd></button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="page-wrap">
+    <div class="paper-grid has-toc">
+      <article class="paper-sheet">
+        <header class="article-header">
+          <h1 class="article-title">Pillar I · Foundations: GPU, Geometry Math &amp; Surfaces</h1>
+          <p class="article-subtitle">
+            Start with <strong>Rendering Goals &amp; GPU Architecture</strong> (Ch 01–02), <strong>Affine and Euclidean Geometry &amp; Homogeneous Coordinates</strong> (Ch 03), and <strong>Implicit and Explicit Surface Representations &amp; Half-Edge Meshes</strong> (Ch 04). These ideas support the shader and mesh processing algorithms in later chapters.
+          </p>
+          <div class="meta-bar">
+            <span>Chapters 01–04</span>
+            <span class="meta-sep">·</span>
+            <span>4 Interactive Labs</span>
+            <span class="meta-sep">·</span>
+            <span>Strict Exam Scope (EXAM_SCOPE.md)</span>
+          </div>
+          <div class="tag-row">
+            <span class="tag tag-accent">Ch 01 Introduction</span>
+            <span class="tag tag-accent">Ch 02 Rendering &amp; GPU</span>
+            <span class="tag tag-sage">Ch 03 Math &amp; Geometry</span>
+            <span class="tag tag-slate">Ch 04 Surface Representations</span>
+          </div>
+        </header>
+
+        <details class="toc-mobile">
+          <summary>Contents</summary>
+          <ul class="toc-list" id="toc-mobile-list" style="margin-top:10px;"></ul>
+        </details>
+
+        <!-- ================================================================
+             CHAPTER 01
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-01">
+          <div class="chapter-kicker">
+            <span>Chapter 01 · Graphics Introduction</span>
+            <span>PDF 1–4 · Slides 1–21</span>
+          </div>
+          <h2 id="h-ch01" data-toc-label="Ch 01 · Graphics Intro">Ch 01 · Graphics Introduction: Rendering Goals &amp; Course Scope</h2>
+          <p class="chapter-thesis">
+            Computer Graphics focuses on using computational methods to convert 3D models or data into 2D images. It is important to distinguish between the three types of <strong>Rendering Goals</strong> in order to understand why the entire field may adopt very different algorithmic choices in different scenarios.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>3D models, simulation states, or scientific data</div>
+            <div class="io-cell"><strong>Core Question</strong> Should the target image aim for realism, style, or clarity?</div>
+            <div class="io-cell"><strong>Output</strong>2D raster images serving a specific visual goal</div>
+          </div>
+        </section>
+
+        <p>
+          Many beginners will agree that Computer Graphics is nothing more than "pushing images like photographs." Indeed, the first chapter of COMP 5411 begins with a clear division of all image-generation tasks into three categories <strong>Rendering Goals</strong>, with many practical applications combining multiple objectives.
+        </p>
+
+        <div class="concept-card" id="def-1-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 1.1</span>
+              <span class="concept-name">Three Rendering Goals</span>
+              <span class="concept-en">Photorealism · NPR · Visualization</span>
+            </div>
+            <span class="concept-source">Ch 01 §1.1 · Slide 2</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Like the three purposes for which human drawings are divided into "written photography" "style illustrations" and "information diagrams": <strong>Photorealism</strong> pursuit of real and false physical images; <strong>Non-Photorealism (NPR)</strong> active renunciation of physical reality in exchange for artistic styles and emotional expressions; <strong>Visualization</strong> focused on translating abstract data (such as CT medical images, fluid fields, mathematical formulas) into images that can be read in the eyes.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Photorealism</strong>: Aims to generate synthetic images closely mimicking real-world photographs through detailed simulation of light interaction, reflections, shadows, textures, and material models.</li>
+              <li><strong>Non-Photorealism (NPR)</strong>: Deliberately avoids strict physical realism in favor of stylized or artistic visuals (e.g., cartoon shading, brush strokes, ink/sketch emulation) to emphasize features or convey emotion.</li>
+              <li><strong>Visualization</strong>: Uses graphical representation to communicate complex or abstract data (scientific plots, medical CT/MRI scans, mathematical diagrams) with clarity rather than realism or style.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong>  The three correspond to the "PhotoPhysics Simulation (Real)" and "Systemization Artistic Expressions (Unreal)" and the "Defence of Data" at its core (Visualization of Information).
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Exam Scope</span>
+            <span>COMP5411 Focus <strong>Real-Time Rendering Architecture</strong> compared to <strong>Geometry Processing</strong>;Ch 01 §1.3 adjective <em>“if time permits”</em> The derivation of PBR/BRDF, Global Illumination, NeRF, and Volume Rendering<strong>Not tested</strong>(See) <code>EXAM_SCOPE.md</code>）。</span>
+          </div>
+        </div>
+
+        <p>
+          These targets span across various fields: Entertainment (film CGI and real-time gaming), VFX, Virtual Reality (stereoscopic rendering), Physical Modeling, &amp; Fabrication (3D printing), CAD/CAE, Architecture, Art &amp; Design, Simulation, Scientific/Medical Visualization, Navigation and Communication (such as Apple ARKit facial motion capture). Additionally, at the end of the PPT, <em>Shading/Shadow Illusions</em> and <em>Impossible Figures</em> highlight one point: <strong> the human eye relies heavily on shading, shadows, and geometric consistency to infer 3D space </strong>.
+        </p>
+
+        <div class="bridge-box">
+          <strong>Bridge → Ch 02：</strong> After understanding why the painting, the central question is: <em> Which algorithm does the computer use to turn the 3D scene into a 2D pixel, and why is the real-time application almost one-size-fits-all use of Rasterization + GPU? </em>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 02
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-02">
+          <div class="chapter-kicker">
+            <span>Chapter 02 · Rendering Overview and the GPU</span>
+            <span>PDF 1–11 · Slides 1–31</span>
+          </div>
+          <h2 id="h-ch02" data-toc-label="Ch 02 · Rendering & GPU">Ch 02 · Rendering Overview &amp; the GPU</h2>
+          <p class="chapter-thesis">
+            Any 3D rendering algorithm must address <strong>Visibility Problem</strong> and withstand the pixel computing pressure of real-time interaction. This chapter first compares <strong>Rasterization</strong> and <strong>Ray/Path Tracing</strong>, two mutually opposite paradigms, and then explains <strong>Triangle Mesh</strong> double buffering, <strong>SIMD</strong> GPU evolution, and the overall trend of modern <strong>Rendering Pipeline</strong>.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Triangle Mesh (Vertex Buffer + Index Buffer) &amp; rendering state</div>
+            <div class="io-cell"><strong>Core Question</strong> How efficiently to solve the problem and shadow hundreds of millions in 16.7 ms?</div>
+            <div class="io-cell"><strong>Output</strong>2D RGB image written to the Framebuffer</div>
+          </div>
+        </section>
+
+        <h3 id="sec-2-1" data-toc-label="2.1 Rasterization vs. Ray Tracing">2.1 Rasterization vs. Ray / Path Tracing</h3>
+
+        <p>
+          When drawing a 3D object onto a 2D screen, the primary task is to resolve the issue of <strong>Visibility Problem</strong>—when multiple 3D surfaces overlap along the same line of sight (projections onto the same 2D pixel), which surface should be displayed on the screen? Observe this problem through the interactive experiments below, and then compare the two mutually exclusive solutions: <span class="term" data-term="rasterization">Rasterization</span> and <span class="term" data-term="ray-tracing">Ray Tracing</span>.
+        </p>
+
+        <figure class="bezel-frame" id="lab-visibility">
+          <div class="bezel-title">Interactive Lab 2-0 · Visualizing the Visibility Problem (Naive vs. Z-Buffer vs. Ray Tracing)</div>
+          <div class="bezel-inner">
+            <div id="widget-visibility"></div>
+          </div>
+          <figcaption class="bezel-caption">
+            <strong> Operational proposal </strong>: First select <code>1. Naive (No Z-Buffer)</code> and cut to <code>A → B</code>, to see how far away B wrongly covers the nearby A (Real Point <code>Intersecting</code> scene and will find the intersectional object in the wrong order regardless of how it is sorted); 2 Cut to <code>2. Rasterization + Z-Buffer</code>, to observe the correct results for each pixel depth compared to how to allow any drawing order;3 Cut to <code>3. Ray Tracing</code>, take the minimum point of contact directly by pixel launch lines $\min(z)$.
+          </figcaption>
+        </figure>
+
+        <div class="concept-card" id="def-2-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 2.1</span>
+              <span class="concept-name">Rasterization vs. Ray Tracing / Path Tracing &amp; Z-Buffer</span>
+              <span class="concept-en"> The two major rendering paradigms and depth buffer </span>
+            </div>
+            <span class="concept-source">Ch 02 §2.1 · Slides 2–4, 14</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              <strong>Rasterization</strong> refers to "placing each triangle (<span class="term" data-term="primitive">Primitive</span>) onto the screen <span class="term" data-term="pixel">Pixel</span> grid", and when it lands on a pixel, it generates a candidate <span class="term" data-term="fragment">Fragment</span>. Then, through <span class="term" data-term="z-buffer">Z-Buffer</span> comparison, <span class="term" data-term="fragment-depth">Fragment Depth</span> - if closer, it replaces the original value; if farther, it is discarded.
+              <strong>Ray Tracing</strong> Instead, rays are emitted from the camera through each <span class="term" data-term="pixel">Pixel</span> into the 3D world. The object that hits the rays first will be considered first. After hitting an object, recursive rays for shadowing, reflection, and refraction are emitted.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Rasterization (Object-Centric)</strong>: Outer loop iterates over <span class="term" data-term="primitive">primitives</span> (triangles), inner loop iterates over <span class="term" data-term="pixel">pixels</span> covered by each projected triangle. <span class="term" data-term="visibility-problem">Visibility</span> is resolved in any draw order using a <span class="term" data-term="z-buffer">Z-Buffer (Depth Buffer)</span> storing the closest <span class="term" data-term="fragment-depth">fragment depth</span> per pixel. Highly parallelizable with <span class="term" data-term="cache-coherence">coherent memory access</span>, but lacks global scene knowledge for shadows, reflections, and indirect light (which require approximations).</li>
+              <li><strong>Ray Tracing (Image-Centric)</strong>: Outer loop iterates over <span class="term" data-term="pixel">pixels</span>, casting rays from the camera into the scene to find intersections and recursively spawning <span class="term" data-term="shadow-ray">shadow</span>, <span class="term" data-term="reflection-ray">reflection</span>, and <span class="term" data-term="refraction-ray">refraction rays</span>. Performance scales primarily with image resolution, but scattered rays break <span class="term" data-term="cache-coherence">cache coherence</span>.</li>
+              <li><strong>Path Tracing</strong>: Extends ray tracing using <span class="term" data-term="monte-carlo">Monte Carlo</span> probabilistic sampling to integrate full light transport paths (<span class="term" data-term="caustics-bleeding">indirect illumination, color bleeding</span>, soft <span class="term" data-term="umbra-penumbra">penumbrae</span>, <span class="term" data-term="caustics-bleeding">caustics</span>). Produces physical accuracy with variance noise: <strong>reducing noise by half requires 4× as many samples</strong>.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> Rasterization (object rotation + Z-Buffer) is superior in parallel throughput and cache locality; Ray/Path Tracing (pixel-based ray emission + Monte Carlo path sampling) is superior in physical light propagation accuracy, but the cost of noise reduction increases exponentially (a noise reduction of half requires 4 times the sampling).
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Course Scope</span>
+            <span> Modern hardware trends <strong>Hybrid Rendering</strong> (Rasterization main rendering + sparse Ray Tracing + Denoising), but the core of COMP5411 focuses on efficient <strong>Rasterization Pipeline</strong>. </span>
+          </div>
+        </div>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Fig 2-1 · Loop Inversion: Rasterization vs. Ray Tracing</div>
+          <div class="bezel-inner">
+            <svg viewBox="0 0 700 220" width="700" height="220" role="img" aria-label="Loop Inversion Diagram">
+              <rect x="14" y="14" width="320" height="192" rx="8" fill="#FDF8F2" stroke="#9E6D43" stroke-width="1.6"/>
+              <text x="30" y="39" font-size="13.2" font-weight="700" fill="#7F5532">Rasterization (Object-Centric)</text>
+              <rect x="30" y="52" width="288" height="72" rx="5" fill="rgba(158,109,67,0.09)"/>
+              <text x="40" y="74" font-size="11.5" font-family="SF Mono, Menlo, monospace" fill="#1F1E1B">for each triangle T in scene:</text>
+              <text x="54" y="94" font-size="11.5" font-family="SF Mono, Menlo, monospace" fill="#1F1E1B">project T onto 2D screen</text>
+              <text x="54" y="114" font-size="11.5" font-family="SF Mono, Menlo, monospace" fill="#9E6D43">for each covered pixel (x,y): Z-test</text>
+              <text x="30" y="148" font-size="11.8" fill="#3D3530">✓ Sequential cache-coherent access &amp; massive SIMD</text>
+              <text x="30" y="169" font-size="11.8" fill="#3D3530">✓ Z-Buffer handles opaque objects in any draw order</text>
+              <text x="30" y="190" font-size="11.8" fill="#7A546C">✗ Shadows/reflections need extra approximation passes</text>
+
+              <circle cx="350" cy="110" r="18" fill="#DCCFC3" stroke="#9E6D43" stroke-width="1.4"/>
+              <text x="350" y="115" text-anchor="middle" font-size="16" font-weight="700" fill="#7F5532">⇄</text>
+
+              <rect x="366" y="14" width="320" height="192" rx="8" fill="#FDF8F2" stroke="#385C8F" stroke-width="1.6"/>
+              <text x="382" y="39" font-size="13.2" font-weight="700" fill="#385C8F">Ray / Path Tracing (Image-Centric)</text>
+              <rect x="382" y="52" width="288" height="72" rx="5" fill="rgba(56,92,143,0.09)"/>
+              <text x="392" y="74" font-size="11.5" font-family="SF Mono, Menlo, monospace" fill="#1F1E1B">for each pixel (x,y) on image:</text>
+              <text x="406" y="94" font-size="11.5" font-family="SF Mono, Menlo, monospace" fill="#1F1E1B">cast ray r through (x,y)</text>
+              <text x="406" y="114" font-size="11.5" font-family="SF Mono, Menlo, monospace" fill="#385C8F">find closest hit &amp; trace bounces</text>
+              <text x="382" y="148" font-size="11.8" fill="#3D3530">✓ Natural reflections, refractions, soft shadows, GI</text>
+              <text x="382" y="169" font-size="11.8" fill="#3D3530">✓ Scales with image resolution rather than scene size</text>
+              <text x="382" y="190" font-size="11.8" fill="#7A546C">✗ Incoherent memory scatter; 4× samples for ½ noise</text>
+            </svg>
+          </div>
+          <figcaption class="bezel-caption">
+            Compared to the wording of PDF § 2.1 with Slide 3: Slide 3 says Ray Tracing <em>Discretize first</em> from the perspective of the loop entrance (scattered image plane first launched pixel light), Rasterization <em>Discretize last</em> (screw geometry first, to Rasterizer then dissegregated); whereas PDF § 2.1 emphasizes that Rasterisation remains on the split after entering the pixel phase, Ray Tracing is in three-dimensional space along continuous light. The core is always the opposite of the two-tier cycle.
+          </figcaption>
+        </figure>
+
+        <h3 id="sec-2-2" data-toc-label="2.2 Triangle Meshes & Buffers">2.2 Triangle Meshes: Vertex Buffer &amp; Index Buffer</h3>
+
+        <p>
+          In real-time graphics, almost all surfaces are first discretized into <strong>Triangle Mesh</strong> before being sent to the GPU. The reason is simple: a plane is determined by three points, so triangles <strong> are always planar and convex </strong>. Hardware rasterization rules are minimal, eliminating the need to split concave polygons.
+        </p>
+
+        <div class="concept-card" id="def-2-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 2.2</span>
+              <span class="concept-name">Triangle Mesh Buffer Layout</span>
+              <span class="concept-en">Vertex Buffer + Index Buffer</span>
+            </div>
+            <span class="concept-source">Ch 02 §2.2 · Slides 9–11</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              In a typical grid, each internal vertex is shared on average by approximately <strong> 6 triangles </strong> around it. If each triangle reproduces the complete $(x,y,z)$ and method of the three vertex points, the same data will be redundant 6 copies; tearing down the "sole vertex data" and "integer-connected lower labels" into two tables will significantly compress the visible memory and the GPU bandwidth.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Vertex Buffer (Vertex List)</strong>: An array storing unique 3D vertex coordinates $(x, y, z)$ together with per-vertex attributes such as surface normals, texture coordinates, and colors.</li>
+              <li><strong>Index Buffer (Element Buffer / Triangle List)</strong>: An array of integer index triples referencing entries in the vertex buffer to define triangle connectivity without duplicating vertex data.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> Vertex Buffer stores uniquely identified vertex coordinates and attributes, while Index Buffer stores the integer indices of the three vertices of each triangle. Together, they constitute the GPU buffer format for a Triangle Mesh.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Cross-Link</span>
+            <span> The formal data structure name corresponding to this double-buffer structure in Ch 04 is <a class="xref-pill" href="#def-4-8-ifs">↗ Def 4.8: Indexed Face Set</a>. </span>
+          </div>
+        </div>
+
+        <h3 id="sec-2-3" data-toc-label="2.3 Interactive Rendering Demands">2.3 Interactive Rendering: Framerate, Resolution &amp; Overdraw</h3>
+
+        <p>
+          Why can't the CPU handle real-time rendering? The answer lies in the product of <strong>Framerate</strong>, <strong>Resolution</strong>, and <span class="term" data-term="overdraw">Overdraw</span>. For framerate: <strong>30 fps</strong> is the basic interaction threshold; <strong>60 fps</strong> matches 60Hz monitors to achieve a smooth experience; while <strong>VR</strong> head-mounted displays require <strong> at least 90 fps per eye </strong> (research indicates <strong>120 fps</strong> can significantly reduce simulator sickness, and this must be prioritized over frame rate). If the frame rate is too low, causing the sampling frequency to be close to an integer multiple of the angular velocity of rotating objects, <span class="term" data-term="wagon-wheel">Wagon Wheel Effect</span> (typically <strong>Temporal Aliasing</strong>) will occur.
+        </p>
+
+        <p>
+          In terms of resolution, desktop environments commonly use <strong>1080p</strong> (1920×1080), <strong>1440p</strong> (2560×1440, the sweet spot for PC gaming), and <strong>4K</strong> (3840×2160); for VR, eliminating <strong>Screen-Door Effect</strong> (the visible pixel grid) requires 2K–4K per eye. Additionally, due to the approximately 150% of <strong>Overdraw</strong> (pre-rendered pixels that are later occluded by closer objects) in traditional Forward Rendering, computational requirements instantly exceed 180 million rendering operations per second:
+        </p>
+
+        <div class="eq-block" id="eq-2-1">
+          <div class="eq-top">
+            <span class="eq-id">Eq 2.1 – 2.3 · Pixel Shading Throughput Estimate</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">→ Motivates Def 2.4 GPU SIMD</span>
+              <span class="eq-flow-tag">→ Motivates Ch 07 Early-Z / Ch 10 Deferred</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$\text{Shaded Pixels/s} = (W \times H) \times \text{fps} \times k_{\text{overdraw}} = (1920 \times 1080) \times 60 \times 1.5 = 186{,}624{,}000\text{ /s}$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">W × H</span> <span class="eq-term-desc"> Pixels per frame (1080p is 2,073,600 pixels per frame; Resolution or Framerate doubles, and computational power also doubles approximately). </span>
+              <span class="eq-term-sym">fps</span> <span class="eq-term-desc"> Frames per second (60 fps) budget per frame of time only 16.67 ms, resulting in 124.4 m visible pixels/s. </span>
+              <span class="eq-term-sym">k_overdraw</span> <span class="eq-term-desc"> Overdraw factor (The textbook value is taken as 1.5, which means an additional 50% of fragment shaders are rendered redundantly. For a basic single pass rendering, this results in 186.6 million fragment shader invocations per second). </span>
+            </div>
+          </div>
+        </div>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Interactive Lab 2-1 · Real-Time Shading Throughput &amp; Frame Budget</div>
+          <div class="bezel-inner">
+            <div id="widget-throughput"></div>
+          </div>
+          <figcaption class="bezel-caption">
+            Toggle <code>4K UHD</code> or <code>VR (2×2K)</code> and adjust overdraw: visualize why serial CPUs are not qualified for real-time rendering, and why subsequent chapters require Early-Z, LOD and VR Inter-Eye Reprojection.
+          </figcaption>
+        </figure>
+
+        <h3 id="sec-2-4" data-toc-label="2.4 GPU Evolution & SIMD">2.4 GPU Evolution &amp; SIMD Unified Architecture</h3>
+
+        <p>
+          Facing hundreds of millions of independent vertex transformations and pixel rendering per second, GPUs have evolved from early fixed-function acceleration cards into highly programmable unified parallel processors, with the core architecture pillar being <span class="term" data-term="simd">SIMD</span>.
+        </p>
+
+        <div class="concept-card" id="def-2-4">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 2.4</span>
+              <span class="concept-name">SIMD &amp; Unified Shader Architecture</span>
+              <span class="concept-en"> Single-Instruction Multiple-Data Unified Shader Architecture </span>
+            </div>
+            <span class="concept-source">Ch 02 §2.4 · Slides 17–27</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              The CPU acts like a few versatile experts, each equipped with a complex control unit to handle branches; whereas the GPU saves transistors by grouping arithmetic units, using an instruction scheduler to simultaneously direct hundreds or thousands of SIMD lanes to execute the same <strong> shader code </strong> for different vertices or pixels. After 2006, the rigid division between dedicated vertex/pixel cores was abolished, and all cores are dynamically scheduled on demand, avoiding one pipeline being overburdened while the other is idle.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>SIMD (Single Instruction Multiple Data)</strong>: A parallel execution paradigm (Flynn’s Taxonomy) where a single instruction scheduler executes the same instruction simultaneously across multiple independent data lanes (e.g., different vertices or fragments), maximizing arithmetic throughput per die area.</li>
+              <li><strong>Unified Shader Architecture (2006–2007+)</strong>: Replaces separate fixed vertex and pixel processor arrays with homogeneous streaming processors dynamically allocated across shader stages based on workload, eliminating stage-imbalance idle time and enabling GPGPU (e.g., CUDA).</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> SIMD allows parallel processing of batch of independent vertices/strips using a shared instruction scheduler; Unified Shader Architecture dynamically allocates homogeneous stream processors to different stages, completely avoiding hardware idleness.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">GPU Milestones</span>
+            <span>1995–98 Texture &amp; Z-Buffer HW → 1998 Multitexturing → 1999–2000 HW Transform &amp; Lighting (GeForce 256) → 2001 Programmable Vertex Shaders (GeForce 3 / D3D8) → 2002–03 Floating-Point Pixel Shaders (Radeon 9700 / D3D9) → 2006–07 Unified Shaders (NVIDIA Tesla / AMD TeraScale).</span>
+          </div>
+        </div>
+
+        <h3 id="sec-2-5" data-toc-label="2.5 Modern GPU Rendering Pipeline">2.5 Modern GPU Rendering Pipeline Overview</h3>
+
+        <p>
+          Modern real-time rendering organizes the process from "3D Scene → 2D Pixels" into a series of parallel stages, with each stage being highly SIMD-parallel. <strong>GPU Rendering Pipeline</strong> First, establish the macroscopic spatial flow. Pillar II (Ch 05–10) and Pillar III (Ch 11) will break down each level in detail.
+        </p>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Fig 2-2 · GPU Logical Pipeline &amp; Coordinate Space Morphism Chain</div>
+          <div class="bezel-inner">
+            <svg viewBox="0 0 720 226" width="720" height="226" role="img" aria-label="GPU Rendering Pipeline and Coordinate Space Chain">
+              <defs>
+                <marker id="p-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0 1L9 5L0 9z" fill="#9E6D43"/>
+                </marker>
+                <marker id="p-arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0 1L9 5L0 9z" fill="#385C8F"/>
+                </marker>
+              </defs>
+
+              <text x="16" y="22" font-size="11.5" font-weight="700" fill="#7A7067">Pipeline Stages (Solid boxes = Core Stages · Dashed boxes = Ch 11 Optional Stages)</text>
+
+              <rect x="16" y="34" width="102" height="58" rx="6" fill="#FDF8F2" stroke="#8D8276" stroke-width="1.4"/>
+              <text x="67" y="57" text-anchor="middle" font-size="12" font-weight="700" fill="#1F1E1B">Application</text>
+              <text x="67" y="76" text-anchor="middle" font-size="10.6" fill="#5C534B">CPU Scene / Buffers</text>
+
+              <line x1="118" y1="63" x2="136" y2="63" stroke="#9E6D43" stroke-width="1.8" marker-end="url(#p-arr)"/>
+
+              <rect x="140" y="34" width="118" height="58" rx="6" fill="rgba(158,109,67,0.16)" stroke="#9E6D43" stroke-width="1.8"/>
+              <text x="199" y="57" text-anchor="middle" font-size="12" font-weight="700" fill="#7F5532">Vertex Shader</text>
+              <text x="199" y="76" text-anchor="middle" font-size="10.6" fill="#4A3F37">Programmable · MVP</text>
+
+              <line x1="258" y1="63" x2="276" y2="63" stroke="#9E6D43" stroke-width="1.8" marker-end="url(#p-arr)"/>
+
+              <rect x="280" y="34" width="128" height="58" rx="6" fill="rgba(255,255,255,0.4)" stroke="#8D8276" stroke-dasharray="4,3" stroke-width="1.4"/>
+              <text x="344" y="57" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5C534B">Tessellator / GS</text>
+              <text x="344" y="76" text-anchor="middle" font-size="10.4" fill="#7A7067">Optional (Ch 11)</text>
+
+              <line x1="408" y1="63" x2="426" y2="63" stroke="#9E6D43" stroke-width="1.8" marker-end="url(#p-arr)"/>
+
+              <rect x="430" y="34" width="120" height="58" rx="6" fill="rgba(142,151,121,0.22)" stroke="#5C654B" stroke-width="1.8"/>
+              <text x="490" y="57" text-anchor="middle" font-size="12" font-weight="700" fill="#5C654B">Rasterizer</text>
+              <text x="490" y="76" text-anchor="middle" font-size="10.6" fill="#4A3F37">Coverage &amp; Interp</text>
+
+              <line x1="550" y1="63" x2="568" y2="63" stroke="#9E6D43" stroke-width="1.8" marker-end="url(#p-arr)"/>
+
+              <rect x="572" y="34" width="132" height="58" rx="6" fill="rgba(56,92,143,0.14)" stroke="#385C8F" stroke-width="1.8"/>
+              <text x="638" y="57" text-anchor="middle" font-size="12" font-weight="700" fill="#385C8F">Fragment &amp; FB</text>
+              <text x="638" y="76" text-anchor="middle" font-size="10.6" fill="#4A3F37">Shading · Z / Blend</text>
+
+              <line x1="16" y1="116" x2="704" y2="116" stroke="rgba(158,109,67,0.22)"/>
+              <text x="16" y="138" font-size="11.5" font-weight="700" fill="#385C8F">Vertex Coordinate Space Morphism Chain（Ch 02 §2.5 &amp; Ch 06）</text>
+
+              <rect x="16" y="152" width="82" height="44" rx="5" fill="#FDF8F2" stroke="#385C8F" stroke-width="1.3"/>
+              <text x="57" y="171" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F1E1B">Object</text>
+              <text x="57" y="187" text-anchor="middle" font-size="10" fill="#5C534B">Model Space</text>
+
+              <line x1="98" y1="174" x2="128" y2="174" stroke="#385C8F" stroke-width="1.6" marker-end="url(#p-arr-b)"/>
+              <text x="113" y="167" text-anchor="middle" font-size="10.5" font-family="SF Mono, Menlo, monospace" font-weight="700" fill="#385C8F">M</text>
+
+              <rect x="132" y="152" width="80" height="44" rx="5" fill="#FDF8F2" stroke="#385C8F" stroke-width="1.3"/>
+              <text x="172" y="171" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F1E1B">World</text>
+              <text x="172" y="187" text-anchor="middle" font-size="10" fill="#5C534B">Scene Space</text>
+
+              <line x1="212" y1="174" x2="242" y2="174" stroke="#385C8F" stroke-width="1.6" marker-end="url(#p-arr-b)"/>
+              <text x="227" y="167" text-anchor="middle" font-size="10.5" font-family="SF Mono, Menlo, monospace" font-weight="700" fill="#385C8F">V</text>
+
+              <rect x="246" y="152" width="84" height="44" rx="5" fill="#FDF8F2" stroke="#385C8F" stroke-width="1.3"/>
+              <text x="288" y="171" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F1E1B">Eye / Cam</text>
+              <text x="288" y="187" text-anchor="middle" font-size="10" fill="#5C534B">View Space</text>
+
+              <line x1="330" y1="174" x2="360" y2="174" stroke="#385C8F" stroke-width="1.6" marker-end="url(#p-arr-b)"/>
+              <text x="345" y="167" text-anchor="middle" font-size="10.5" font-family="SF Mono, Menlo, monospace" font-weight="700" fill="#385C8F">P</text>
+
+              <rect x="364" y="152" width="82" height="44" rx="5" fill="#FDF8F2" stroke="#385C8F" stroke-width="1.3"/>
+              <text x="405" y="171" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F1E1B">Clip Space</text>
+              <text x="405" y="187" text-anchor="middle" font-size="10" fill="#5C534B">(xᶜ,yᶜ,zᶜ,wᶜ)</text>
+
+              <line x1="446" y1="174" x2="482" y2="174" stroke="#C4704F" stroke-width="1.8" marker-end="url(#p-arr)"/>
+              <text x="464" y="166" text-anchor="middle" font-size="10.5" font-family="SF Mono, Menlo, monospace" font-weight="700" fill="#C4704F">÷ wᶜ</text>
+
+              <rect x="486" y="152" width="82" height="44" rx="5" fill="#FDF8F2" stroke="#9E6D43" stroke-width="1.5"/>
+              <text x="527" y="171" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F1E1B">NDC</text>
+              <text x="527" y="187" text-anchor="middle" font-size="10" fill="#5C534B">[-1, 1]³</text>
+
+              <line x1="568" y1="174" x2="612" y2="174" stroke="#5C654B" stroke-width="1.6" marker-end="url(#p-arr)"/>
+              <text x="590" y="166" text-anchor="middle" font-size="10" font-weight="700" fill="#5C654B">Viewport</text>
+
+              <rect x="616" y="152" width="88" height="44" rx="5" fill="rgba(142,151,121,0.22)" stroke="#5C654B" stroke-width="1.5"/>
+              <text x="660" y="171" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F1E1B">Screen</text>
+              <text x="660" y="187" text-anchor="middle" font-size="10" fill="#5C534B">Pixel (x, y)</text>
+
+              <path d="M 57 204 L 57 212 L 405 212 L 405 204" fill="none" stroke="#9E6D43" stroke-width="1.3"/>
+              <text x="231" y="223" text-anchor="middle" font-size="11" font-family="SF Mono, Menlo, monospace" font-weight="700" fill="#7F5532">Pre-multiplied on CPU as a single 4×4 matrix: MVP = P · V · M</text>
+            </svg>
+          </div>
+          <figcaption class="bezel-caption">
+            <strong>Perspective Projection</strong> By dividing it by $w_c$, achieves close convergence of small and closing points (for games and VRs); <strong>Orthographic Projection</strong> Keep parallel lines and sizes unchanged (for engineering drawings and CADs).
+          </figcaption>
+        </figure>
+
+        <div class="concept-card" id="def-2-5">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 2.5</span>
+              <span class="concept-name">MVP, Perspective Divide, Edge Equations &amp; Pixel Quads</span>
+              <span class="concept-en"> Perspective division, edge equation coverage, and 2×2 pixel blocks </span>
+            </div>
+            <span class="concept-source">Ch 02 §2.5 · Slides 12–16, 28–31</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Multiply vertices by <span class="term" data-term="sym-mvp">MVP</span> farther away $w_c$ The larger, the better <strong>Perspective Divide</strong> divide by $w_c$ It will automatically shrink towards the center of the screen and fit into a standard box. <span class="term" data-term="ndc">NDC</span>. Then Rasterizer takes three triangles and cuts three and a half sides to determine whether pixel is in; and hardware always comes next to each other. <strong>packing into 2×2 pixels <span class="term" data-term="pixel-quad">Pixel Quad</span></strong> By performing all operations together, the fragment shader can directly calculate the screen deviation by subtracting the values of adjacent pixels (supporting Ch 09 Mipmap selection).
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>MVP &amp; Perspective Divide</strong>: Concatenating Model ($\mathbf{M}$), View ($\mathbf{V}$), and Projection ($\mathbf{P}$) gives $\mathbf{MVP} = \mathbf{P}\mathbf{V}\mathbf{M}$. Dividing Clip Space $(x_c, y_c, z_c, w_c)$ by $w_c$ yields <strong>Normalized Device Coordinates (NDC)</strong> in $[-1, 1]^3$, followed by the <strong>Viewport Transform</strong> to screen pixels.</li>
+              <li><strong>Coverage Test &amp; Pixel Quad</strong>: A pixel $(x, y)$ lies inside CCW triangle $(P_0, P_1, P_2)$ iff all three signed <strong>Edge Equations</strong> satisfy $E_{01} \ge 0$, $E_{12} \ge 0$, and $E_{20} \ge 0$ (Eq 2.4). Evaluating in <strong>2×2 Pixel Quads</strong> lets hardware compute screen-space partial derivatives $\partial f/\partial x, \partial f/\partial y$ (GLSL <code>dFdx/dFdy</code>) by differencing adjacent pixels.</li>
+              <li><strong>Shading Languages</strong>: Programmable Vertex and Fragment Shaders are written in <strong>GLSL</strong> (OpenGL/WebGL, used in COMP5411) or <strong>HLSL</strong> (DirectX).</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong>  MVP multiplication of a matrix to Clip Space, divided by $w_c$ enter NDC and map through Viewport to pixel; Rasterizer determines the three-side equation and 2x2 Pixel Quad to overwhelm and calculates the screen deviation.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Forward Link</span>
+            <span> Pilar II (Ch 05-10) deep-seated, with Top-Left Rule and <code>dFdx/dFdy</code> operating in Ch 07 and Ch 09, respectively. </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-2-4">
+          <div class="eq-top">
+            <span class="eq-id">Eq 2.4 · Signed Edge Equation</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← 2D Cross-Product Sign</span>
+              <span class="eq-flow-tag">→ Feeds Ch 07 Coverage Test</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$E_{ab}(x, y) = (P_b.y - P_a.y)(x - P_a.x) - (P_b.x - P_a.x)(y - P_a.y)$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">Pₐ, P_b</span><span class="eq-term-desc">2D screen-space start and end vertices of a directed triangle edge.</span>
+              <span class="eq-term-sym">(x, y)</span><span class="eq-term-desc">Candidate pixel center; $E_{ab}$ is linear in $x, y$, making incremental SIMD evaluation over 2×2 Quads very fast.</span>
+              <span class="eq-term-sym">Sign of E_ab</span><span class="eq-term-desc">For a CCW triangle, $E_{ab} \ge 0$ means $(x,y)$ lies on the interior side (or on the edge) of $P_a \to P_b$.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bridge-box">
+          <strong>Bridge → Ch 03：</strong> In Fig 2-2, we initially treated <code>M, V, P</code> as three 4×4 matrix black boxes. Next, we move on to Ch 03 to uncover the mathematics behind it: <em> Why do 3D transformations need to be transformed into 4×4 homogeneous matrices? How is the mathematical separation between Points and Vectors strictly defined? And how is the angle between the normal and lighting calculated? </em>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 03
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-03">
+          <div class="chapter-kicker">
+            <span>Chapter 03 · Mathematical Background for Computer Graphics</span>
+            <span>PDF 1–9 · Slides 1–45</span>
+          </div>
+          <h2 id="h-ch03" data-toc-label="Ch 03 · Math & Geometry">Ch 03 · Mathematical Background: Affine to Euclidean Geometry</h2>
+          <p class="chapter-thesis">
+            This chapter progresses in three layers of geometric structures: first, <strong>Points/Vectors + Homogeneous Coordinates</strong> is used to construct composite <strong>Affine Transformations</strong>, then <strong>Dot Product</strong> is added to upgrade to <strong>Euclidean Geometry</strong> (length and angle), and finally, <strong>Cross Product &amp; Gram–Schmidt</strong> is added in 3D to create normal and local orthogonal bases.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Coordinate tuples $(x,y,z)$ &amp; basic linear algebra</div>
+            <div class="io-cell"><strong>Core Question</strong> How to unify all affine transformations into matrix multiplication, and how to calculate length, angle, and normal vector?</div>
+            <div class="io-cell"><strong>Output</strong>4×4 Homogeneous Matrices, Normals, Areas &amp; Orthonormal Bases</div>
+          </div>
+        </section>
+
+        <h3 id="sec-3-1" data-toc-label="3.1 Points, Vectors & Barycentric">3.1 Points, Vectors &amp; Barycentric Coordinates</h3>
+
+        <p>
+          In the code, the Point and Vector are often floating-point arrays of the same length, but their geometric semantics are completely different. Distinguishing between them can prevent writing illegal operations that depend on the origin of the coordinate system.
+        </p>
+
+        <div class="concept-card" id="def-3-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 3.1</span>
+              <span class="concept-name">Points, Vectors, Affine Combinations &amp; Barycentric Coordinates</span>
+              <span class="concept-en"> Points, vectors, affine combinations, and centroid coordinates </span>
+            </div>
+            <span class="concept-source">Ch 03 §3.1 · Slide 3</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              <strong>Point</strong> Answering "where" (like map coordinates) does not mean simply adding two Points together; <strong>Vector</strong> Answering "where to go, how far" (a freely movable arrow). Subtracting two points $P - Q$ results in a displacement vector, and adding a vector to a point $P + \mathbf{v}$ yields a new Point. Only the weighted average with a weight of 1 (such as points within a midpoint or triangle) is completely independent of the origin. This is <strong>Affine Combination</strong>.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Point vs. Vector</strong>: A <strong>Point</strong> $P = (x,y,z)$ specifies a location in space; a <strong>Vector</strong> $\mathbf{v} = (v_x,v_y,v_z)$ specifies a displacement/direction invariant to position. Valid operations: $\mathbf{u}+\mathbf{v}$ (vector), $\alpha\mathbf{u}$ (vector), $P-Q$ (vector from $Q$ to $P$), $P+\mathbf{v}$ (point). Raw $P+Q$ and $\alpha P$ are undefined.</li>
+              <li><strong>Affine Combination &amp; Barycentric Coordinates</strong>: A weighted combination $\sum_i \alpha_i P_i$ is well-defined iff $\sum_i \alpha_i = 1$. For triangle vertices $(P_0, P_1, P_2)$, the weights $(\lambda_0, \lambda_1, \lambda_2)$ with $\lambda_0+\lambda_1+\lambda_2 = 1$ (Eq 3.1) are <strong>Barycentric Coordinates</strong>; the point lies inside the triangle iff all $\lambda_i \ge 0$.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> A point represents an absolute position, while a vector represents a free displacement; points cannot be simply added, except in the case of an affine combination where the sum of weights is 1, which is equivalent to the centroid in a triangle. $(\lambda_0,\lambda_1,\lambda_2)$
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Course Convention</span>
+            <span> COMP 5411 Harmonized <strong>Column Vectors</strong>; Barycentric Coordinates will use Attribute Interpolation directly in Ch 07 for Rasterizer. </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-3-1">
+          <div class="eq-top">
+            <span class="eq-id">Eq 3.1 · Barycentric Coordinates (Affine Combination)</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">→ Feeds Ch 07 Attribute Interpolation</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$Q = \lambda_0 P_0 + \lambda_1 P_1 + \lambda_2 P_2, \qquad \lambda_0 + \lambda_1 + \lambda_2 = 1$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">P₀, P₁, P₂</span><span class="eq-term-desc">Three vertices of a triangle.</span>
+              <span class="eq-term-sym">λ₀, λ₁, λ₂</span><span class="eq-term-desc">Barycentric weights summing to 1 (ensures origin-independence); $\lambda_i \ge 0$ guarantees $Q$ lies inside $\triangle P_0P_1P_2$.</span>
+            </div>
+          </div>
+        </div>
+
+        <h3 id="sec-3-2" data-toc-label="3.2 2D Linear Transformations">3.2 2D Linear Transformations &amp; Column-Vector Intuition</h3>
+
+        <p>
+          Graphics only focus on the <strong>Spatial Transformations</strong> matrix multiplication (clearly excluding non-linear distortions/curves), the central reason being <strong>Composability</strong>: multiplication of the ten transformation matrices into a matrix in advance, with a million peaks only having to make one array multiplication each.
+        </p>
+
+        <div class="concept-card" id="def-3-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 3.2</span>
+              <span class="concept-name">Linear Transformations &amp; Invariants</span>
+              <span class="concept-en"> 2D linear transformation and column vector geometric intuition </span>
+            </div>
+            <span class="concept-source">Ch 03 §3.2 · Slides 4–16</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              If you want to see at once what any $2\times 2$ matrix $\mathbf{M} = \begin{bmatrix}a & b\\ c & d\end{bmatrix}$ has done, just keep an eye on the drop point of the two fundamental axes in square form: <strong> Column 1 $(a,c)^T$ is the direction of $(1,0)$, column 2 $(b,d)^T$ is the direction of $(0,1)$ </strong> and the original point remains intact ($\mathbf{M}\mathbf{0}=\mathbf{0}$).
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Column-Vector Convention</strong>: Points are written as column vectors and matrices multiply on the left: $\mathbf{p}' = \mathbf{M}\mathbf{p}$. The columns of $\mathbf{M}$ directly give the images of the standard basis vectors $(1,0)^T$ and $(0,1)^T$.</li>
+              <li><strong>Basic 2D Linear Maps</strong>: <strong>Scaling</strong> ($\text{diag}(s_x, s_y)$), <strong>Reflection / Negative Scaling</strong> (each negative axis reverses orientation; in 2D, $s_x=s_y=-1$ performs two reflections, preserving orientation as a $180^\circ$ rotation), <strong>Shearing</strong> ($x' = x + by$), and <strong>CCW Rotation</strong> $\mathbf{R}(\theta) = \begin{bmatrix}\cos\theta & -\sin\theta\\ \sin\theta & \cos\theta\end{bmatrix}$ satisfying $\mathbf{R}^{-1}(\theta) = \mathbf{R}(-\theta) = \mathbf{R}^T(\theta)$.</li>
+              <li><strong>Linear Invariants</strong>: Fix the origin, map straight lines to straight lines, and preserve ratios along lines (midpoints map to midpoints); do <em>not</em> necessarily preserve Euclidean distances or angles.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> Linear transformations include scaling, reflection, translation, and rotation (the rotation matrix satisfies the property that its inverse is its transpose). The common properties are preservation of the origin, preservation of lines, and preservation of collinearity. Since the origin is fixed, a 2×2 matrix cannot represent translation.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Why Lift Dimension</span>
+            <span><strong>Translation</strong> moves the origin and is therefore <em>not</em> a linear transformation—this directly motivates <strong>Homogeneous Coordinates</strong>.</span>
+          </div>
+        </div>
+
+        <h3 id="sec-3-3" data-toc-label="3.3 Homogeneous & Affine">3.3 Homogeneous Coordinates &amp; Affine Transformations</h3>
+
+        <p>
+          To incorporate <strong>Translation</strong> into matrix multiplication, graphics programming has adopted a very elegant 'dimensionality magic' technique—<strong>Homogeneous Coordinates</strong>: adding a third dimension $w$ (using a 3×3 matrix) in 2D, and adding a fourth dimension $w$ (using a 4×4 matrix) in 3D.
+        </p>
+
+        <div class="concept-card" id="def-3-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 3.3</span>
+              <span class="concept-name">Homogeneous Coordinates &amp; Affine Transformations</span>
+              <span class="concept-en"> Homogeneous coordinates, affine transformation, and unified encoding of points/vectors </span>
+            </div>
+            <span class="concept-source">Ch 03 §3.3–3.5, §3.9 · Slides 17–31, 44–45</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              $(cx, cy, cz, c)^T$ ($c \neq 0$) All represent the same 3D point divided by $w$, i.e., the retrieving of the Cartesian coordinates. Reciprocal harvests of two magic dividends: <strong> 1 Point set $w=1$, Vector set $w=0$ </strong>, multiplied by 4x4 imitation matrices, $w=0$ the vector shift of column 4 automatically multiplied by <em>Point at Infinity / Ideal Point</em> to 0 (geometric elevation, i.e. $w\to 0$); <strong> 2 full course six core tools were originally based on homogenious cores </strong>: 3D Transports, Perspective Production (Ch 06), Clipping, Directal Lights (Ch 08), QEM Simplification (ChPl 12) and Ration B-Sclines.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Homogeneous Representation</strong>: A 3D <strong>Point</strong> is encoded as $(x, y, z, 1)^T$ ($w=1$); a 3D <strong>Vector</strong> is encoded as $(v_x, v_y, v_z, 0)^T$ ($w=0$, unaffected by translation; geometrically a point at infinity). Any non-zero scalar multiple $(wx, wy, wz, w)^T$ represents $(x,y,z)$ via division by $w$.</li>
+              <li><strong id="def-3-5">Affine Transformation</strong>: A linear transformation followed by a translation, $\mathbf{p}' = \mathbf{M}\mathbf{p} + \mathbf{t}$, unified as a single $4\times 4$ matrix multiply in homogeneous coordinates. <strong>Affine Invariants</strong>: straight lines stay straight, parallel lines stay parallel, and length ratios along lines are preserved (but distances and angles are not generally preserved).</li>
+              <li><strong>Composition &amp; Order</strong>: Matrix multiplication is associative ($\mathbf{M} = \mathbf{M}_n \cdots \mathbf{M}_2 \mathbf{M}_1$) but <strong>not commutative</strong>; read right-to-left ($\mathbf{M}_1$ applies first). Course uses a <strong>Right-Handed Coordinate System</strong> ($+x$ right, $+y$ up, $+z$ out of screen).</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> points are used, $w=1$ and vectors are used, $w=0$ (arithmetic self-consistency: a point minus a point results in a $w=0$ vector, a point plus a vector results in a $w=1$ point); affine transformation preserves lines, parallelism, and collinearity ratios; composite matrices are pre-multiplied according to associative law but are not commutative, with the operation from right to left.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">3D Matrices</span>
+            <span> 3D Basic 4x4 Matrix includes Translation $\mathbf{T}(t_x,t_y,t_z)$, Three-axis Rotation $\mathbf{R}_x(\theta), \mathbf{R}_y(\theta), \mathbf{R}_z(\theta)$, Non-United Scaling $\mathbf{S}(s_x,s_y,s_z)$ and Shearing. </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-3-2">
+          <div class="eq-top">
+            <span class="eq-id">Eq 3.2 &amp; 3.3 · 3D Homogeneous Translation &amp; Pivot Rotation Idiom</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">→ Feeds Ch 06 MVP Matrix</span>
+              <span class="eq-flow-tag">→ Feeds Ch 12 QEM &amp; Ch 18 NURBS</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$\begin{bmatrix} 1 & 0 & 0 & t_x \\ 0 & 1 & 0 & t_y \\ 0 & 0 & 1 & t_z \\ 0 & 0 & 0 & 1 \end{bmatrix} \begin{bmatrix} x \\ y \\ z \\ w \end{bmatrix} = \begin{bmatrix} x + w t_x \\ y + w t_y \\ z + w t_z \\ w \end{bmatrix}, \qquad \mathbf{M}_{\text{pivot}} = \mathbf{T}(\mathbf{p}_0)\,\mathbf{R}(\theta)\,\mathbf{T}(-\mathbf{p}_0)$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">w ∈ {0, 1}</span><span class="eq-term-desc">Points ($w=1$) shift by $(t_x,t_y,t_z)$; Vectors ($w=0$) multiply the translation column by $0$ and stay invariant.</span>
+              <span class="eq-term-sym">T(−p₀)</span><span class="eq-term-desc">Rightmost (1st step): move pivot $\mathbf{p}_0$ to the origin, since basic $\mathbf{R}(\theta)$ always rotates about the origin.</span>
+              <span class="eq-term-sym">R(θ) → T(p₀)</span><span class="eq-term-desc">2nd step rotates at the canonical origin; 3rd step shifts the pivot back—a recurring CG idiom.</span>
+            </div>
+          </div>
+        </div>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Interactive Lab 3-1 · 2D Homogeneous Matrix, Non-Commutativity &amp; w=1 vs. w=0</div>
+          <div class="bezel-inner">
+            <div id="widget-matrix"></div>
+          </div>
+          <figcaption class="bezel-caption">
+            Let's experience three key concepts: ① Switch between <code>T · R · L</code> and <code>R · T · L</code> to observe the non-commutative matrix property; ② Drag the Translation slider to see how point <code>v'(w=0)</code> is completely immune to translation; ③ Observe how point <code>Reflection (sₓ = −1)</code> is flipped relative to point $\det(\mathbf{M}_{2\times 2}) < 0$.
+          </figcaption>
+        </figure>
+
+        <h3 id="sec-3-6" data-toc-label="3.4 Dot, Cross & Gram-Schmidt">3.4 Euclidean Geometry: Dot Product, Cross Product &amp; Gram–Schmidt</h3>
+
+        <p>
+          Affine Geometry can only speak of "long" and "angular" in a straight line, parallel and proportional manner. Add <strong>Dot Product</strong> and upgrade it to <strong>Euclidean Geometry</strong>; introduce <strong>Cross Product</strong> in the 3D-directed space to construct any triangle <strong>Surface Normal</strong>, area and <strong>Orthonormal Basis</strong>.
+        </p>
+
+        <div class="concept-card" id="def-3-6">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 3.6</span>
+              <span class="concept-name">Dot Product (Inner Product) &amp; Lambertian Diffuse Lighting</span>
+              <span class="concept-en"> Dot Product, Orthogonal Projection, and Diffuse Lighting </span>
+            </div>
+            <span class="concept-source">Ch 03 §3.6 · Slides 32–36</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              The Dot Product measures the "alignment degree" of two vectors: for two Unit Vectors, it directly outputs $\cos\theta$ (positive = acute angle alignment, zero = perpendicular orthogonality, negative = obtuse angle opposition). Performing a dot product between the surface normal $\hat{\mathbf{n}}$ and the direction towards the light source $\hat{\mathbf{l}}$ yields the core formula for diffuse reflection lighting in Ch 08.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              For 3D vectors $\mathbf{u}, \mathbf{v}$, the <strong>Dot Product</strong> is the scalar $\mathbf{u} \cdot \mathbf{v} = u_x v_x + u_y v_y + u_z v_z = |\mathbf{u}||\mathbf{v}|\cos\theta$. It equips affine space with Euclidean length ($|\mathbf{u}| = \sqrt{\mathbf{u}\cdot\mathbf{u}}$), normalization ($\hat{\mathbf{u}} = \mathbf{u}/|\mathbf{u}|$), orthogonality ($\mathbf{u}\cdot\mathbf{v}=0$), scalar projection ($\mathbf{v}\cdot\hat{\mathbf{u}}$), and vector projection ($(\mathbf{v}\cdot\hat{\mathbf{u}})\hat{\mathbf{u}}$). In <strong>Lambertian diffuse lighting</strong>, illumination intensity is proportional to $\max(0, \hat{\mathbf{n}}\cdot\hat{\mathbf{l}})$.
+            </p>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong> The dot product gives affine geometry a Euclidean metric. It defines vector length, normalization, the cosine of the angle between vectors, and projection. Lambertian diffuse intensity uses $\max(0, \hat{\mathbf{n}}\cdot\hat{\mathbf{l}})$.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Forward Link</span>
+            <span> "Vector projection subtraction" directly constitutes the core step of Gram–Schmidt in the following Def 3.8; $\max(0, \hat{\mathbf{n}}\cdot\hat{\mathbf{l}})$ represents the Diffuse term in Ch 08 Phong Illumination. </span>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-3-7">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 3.7</span>
+              <span class="concept-name">Cross Product, Triangle Normal &amp; Area</span>
+              <span class="concept-en"> Three-dimensional Cross Product, Surface Normal, and Area </span>
+            </div>
+            <span class="concept-source">Ch 03 §3.7 · Slides 37–39</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Cross Product is dedicated to 3D space: Right hand four fingers from $\mathbf{u}$ volts to $\mathbf{v}$, with a thumb vertically in both directions, the length of which is equal to the parallel quadrilateral area they are formed. Calculating both sides of the triangle once, <strong>, while getting the method to (where to go) and the area (how big) </strong>, no triangular functions!
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              In 3D, $\mathbf{u} \times \mathbf{v} = (u_y v_z - u_z v_y,\; u_z v_x - u_x v_z,\; u_x v_y - u_y v_x)^T$ is perpendicular to both $\mathbf{u}$ and $\mathbf{v}$ (by the right-hand rule), has magnitude $|\mathbf{u}\times\mathbf{v}| = |\mathbf{u}||\mathbf{v}|\sin\theta$ (parallelogram area), and is <strong>anti-commutative</strong>: $\mathbf{u}\times\mathbf{v} = -(\mathbf{v}\times\mathbf{u})$. For triangle $(P_0, P_1, P_2)$, edge vectors $\mathbf{e}_1 = P_1 - P_0$ and $\mathbf{e}_2 = P_2 - P_0$ yield the outward unit normal and area in Eq 3.5.
+            </p>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> The three-dimensional cross product satisfies anti-commutativity and right-hand rule. The direction is perpendicular to the input vectors, and its magnitude is equal to the area of the parallelogram formed by the vectors. Swapping the order of the triangle vertices will flip the normal vector (determining the Winding Order and front/rear direction).
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Winding Order</span>
+            <span>Swapping $P_1$ and $P_2$ negates $\hat{\mathbf{n}}$—which is why vertex <strong>Winding Order (CCW vs. CW)</strong> encodes front/back orientation for lighting and Ch 07 Back-Face Culling.</span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-3-5">
+          <div class="eq-top">
+            <span class="eq-id">Eq 3.5 · Triangle Unit Normal &amp; Area</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← Def 3.1 Edge Vectors</span>
+              <span class="eq-flow-tag">→ Feeds Def 4.5 Orientation &amp; Ch 08 Shading</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$\hat{\mathbf{n}} = \frac{(P_1 - P_0) \times (P_2 - P_0)}{|(P_1 - P_0) \times (P_2 - P_0)|}, \qquad \text{Area}(\triangle P_0 P_1 P_2) = \frac{1}{2}\,|(P_1 - P_0) \times (P_2 - P_0)|$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">P₁ − P₀, P₂ − P₀</span><span class="eq-term-desc">Two edge vectors originating from $P_0$ lying in the triangle plane.</span>
+              <span class="eq-term-sym">Factor 1/2</span><span class="eq-term-desc">$|\mathbf{e}_1 \times \mathbf{e}_2|$ is the parallelogram area; the triangle covers exactly half of it.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-3-8">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 3.8</span>
+              <span class="concept-name">Span, Orthonormal Basis &amp; Gram–Schmidt Process</span>
+              <span class="concept-en"> Spherical coordinate system, standard orthogonal basis, and orthogonalization </span>
+            </div>
+            <span class="concept-source">Ch 03 §3.8 · Slides 40–43</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              How to set up a set of local coordinate systems that are perpendicular to each other and each with a length of 1, given only two non-perpendicular directions (such as two sides of a triangle or the camera's line of sight and the top direction) $\{\mathbf{e}_1,\mathbf{e}_2,\mathbf{e}_3\}$？First step $\mathbf{u}_1$ normalization $\mathbf{e}_1$;step 2 from $\mathbf{u}_2$ Medium<strong>subtract it from $\mathbf{e}_1$ projections on the surface</strong>renormalization $\mathbf{e}_2$; the third step is calculated directly in 3D $\mathbf{e}_1 \times \mathbf{e}_2$ one-step approach $\mathbf{e}_3$！
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              The <strong>Span</strong> of a vector set is all its linear combinations. A <strong>Basis</strong> for $\mathbb{R}^n$ is $n$ linearly independent vectors spanning $\mathbb{R}^n$; an <strong>Orthonormal Basis</strong> consists of mutually perpendicular unit vectors, so extracting any coordinate component is a simple dot product. Given non-parallel 3D vectors $\mathbf{u}_1, \mathbf{u}_2$, the <strong>Gram–Schmidt Process</strong> constructs a right-handed orthonormal frame via Eq 3.6.
+            </p>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> standard orthogonal bases satisfy perpendicularity and unit length, simplifying projection and coordinate calculations. The Gram–Schmidt method involves "normalization → projection → normalization → cross product to obtain the third axis" to construct a local coordinate system from any noncollinear vectors.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Course Applications</span>
+            <span> is directly used in Ch 06 Construction <strong>Camera Frame (View Matrix)</strong>, as well as in Ch 09 <strong>Normal Mapping</strong>, where the concept of "two tangent vectors + one normal vector" in local coordinates is discussed. </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-3-6">
+          <div class="eq-top">
+            <span class="eq-id">Eq 3.6 · 3D Gram–Schmidt Orthogonalization</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← Def 3.6 Projection &amp; Def 3.7 Cross</span>
+              <span class="eq-flow-tag">→ Feeds Ch 06 View Frame &amp; Ch 09 Normal Mapping</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$\mathbf{e}_1 = \frac{\mathbf{u}_1}{|\mathbf{u}_1|}, \qquad \mathbf{u}_2' = \mathbf{u}_2 - (\mathbf{u}_2 \cdot \mathbf{e}_1)\mathbf{e}_1, \quad \mathbf{e}_2 = \frac{\mathbf{u}_2'}{|\mathbf{u}_2'|}, \qquad \mathbf{e}_3 = \mathbf{e}_1 \times \mathbf{e}_2$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">(u₂·e₁)e₁</span><span class="eq-term-desc">Vector projection of $\mathbf{u}_2$ onto $\mathbf{e}_1$; subtracting it leaves $\mathbf{u}_2' \perp \mathbf{e}_1$.</span>
+              <span class="eq-term-sym">e₁ × e₂</span><span class="eq-term-desc">Automatically unit-length (since $\sin 90^\circ = 1$) and perpendicular to both, forming a right-handed frame.</span>
+            </div>
+          </div>
+        </div>
+
+        <details class="detail-accordion">
+          <summary>Zoom 2 · Worked Example (Ch 03 §3.8): Gram–Schmidt on $\mathbf{u}_1=(1,1,0)$, $\mathbf{u}_2=(1,0,1)$</summary>
+          <div class="accordion-body">
+            <ol>
+              <li><strong>Normalize $\mathbf{u}_1$</strong>: $|\mathbf{u}_1| = \sqrt{2} \implies \mathbf{e}_1 = (1/\sqrt{2},\; 1/\sqrt{2},\; 0)^T$.</li>
+              <li><strong>Subtract projection &amp; normalize</strong>: $\mathbf{u}_2 \cdot \mathbf{e}_1 = 1/\sqrt{2}$, so $\mathbf{u}_2' = (1,0,1)^T - (1/2, 1/2, 0)^T = (1/2, -1/2, 1)^T$. Its norm is $\sqrt{3/2}$, yielding $\mathbf{e}_2 = (1/\sqrt{6},\; -1/\sqrt{6},\; 2/\sqrt{6})^T$.</li>
+              <li><strong>Cross product for 3rd axis</strong>: $\mathbf{e}_3 = \mathbf{e}_1 \times \mathbf{e}_2 = (1/\sqrt{3},\; -1/\sqrt{3},\; -1/\sqrt{3})^T$.</li>
+            </ol>
+          </div>
+        </details>
+
+        <div class="bridge-box">
+          <strong>Bridge → Ch 04：</strong> After mastering how to operate the matrix and vector space, the final underlying question is: <em> How should a 3D curve itself be stored mathematically and memory data structure to make GPU both replete and geometrically edit? </em>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 04
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-04">
+          <div class="chapter-kicker">
+            <span>Chapter 04 · Surface Representations</span>
+            <span>PDF 1–10 · Slides 1–43</span>
+          </div>
+          <h2 id="h-ch04" data-toc-label="Ch 04 · Surface Representations">Ch 04 · Surface Representations &amp; Mesh Data Structures</h2>
+          <p class="chapter-thesis">
+            No single geometric representation can cover all tasks. This chapter first compares the two major families of duals, <strong>Implicit</strong> and <strong>Explicit</strong>, as well as the link between them, <strong>Marching Cubes</strong>. It then focuses on the topological validity of <strong>Polygon Meshes</strong> ( <strong>2-Manifold</strong>, <strong>Orientability</strong>, <strong>Euler’s Formula</strong> ) and the <strong>Half-Edge (DCEL)</strong> data structure that supports all geometric processing.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Abstract 3D shapes (equations, grids, or polygons)</div>
+            <div class="io-cell"><strong>Core Question</strong> How to balance implicit vs. explicit? How to achieve $O(1)$ adjacency queries?</div>
+            <div class="io-cell"><strong>Output</strong>Valid 2-Manifold Meshes &amp; IFS (render) ↔ Half-Edge (edit)</div>
+          </div>
+        </section>
+
+        <h3 id="sec-4-1" data-toc-label="4.1 Implicit & Marching Cubes">4.1 Implicit Representations &amp; Marching Cubes</h3>
+
+        <p>
+          All three-dimensional curvatures are divided into two at the top: <span class="term" data-term="implicit-surface">Implicit Representations</span> defines the curvature as zero isosurface; <span class="term" data-term="explicit-surface">Explicit Representations</span> lists the surface points either directly or paraction. The two advantages and disadvantages are quite complementary.
+        </p>
+
+        <div class="concept-card" id="def-4-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 4.1</span>
+              <span class="concept-name">Implicit Surfaces (Algebraic / CSG / Metaballs / Level Sets)</span>
+              <span class="concept-en"> Implicit Surface Family </span>
+            </div>
+            <span class="concept-source">Ch 04 §4.1 · Slides 3–11</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Think of an implicit surface as a 3D field with a sea level. The surface is $f=0$, the interior is $f<0$, and the exterior is $f>0$. <strong>To classify a point, evaluate the sign of the field.</strong> Finding points on the surface for rendering generally requires solving a nonlinear equation.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>An <strong>Implicit Surface</strong> is the zero set $\{(x,y,z) \in \mathbb{R}^3 \mid f(x,y,z) = 0\}$, partitioning space into interior ($f < 0$) and exterior ($f > 0$). Course examples:</p>
+            <ul>
+              <li><strong>Algebraic Surfaces</strong>: $f$ is a polynomial (e.g., quadric sphere $x^2+y^2+z^2-1=0$, degree-4 torus, degree-6 heart); unintuitive for freeform modeling.</li>
+              <li><strong>Constructive Solid Geometry (CSG)</strong>: Combines simple implicit primitives via Booleans—Union $\min(f_A,f_B)\le 0$, Intersection $\max(f_A,f_B)\le 0$, Difference $\max(f_A,-f_B)\le 0$—preserving construction history in CAD.</li>
+              <li><strong>Blobby Surfaces / Metaballs</strong>: Smoothly blends Gaussian influence fields $\phi_i(\mathbf{x}) = e^{-|\mathbf{x}-\mathbf{p}_i|^2/r_i^2}$ as the level set $\sum_i \phi_i(\mathbf{x}) = T$, forming organic necks when close.</li>
+              <li><strong>Level Set Methods</strong>: Stores discrete $f$ values on a regular grid with bilinear/trilinear interpolation; naturally handles merging/splitting in fluids and CT/MRI isosurfaces, at the cost of grid discretization <strong>aliasing</strong>.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong>  implicit surface is defined indirectly with $f=0$ surfaces containing algebras, CSG Boolet, Gauss Melballs and the discrete grid Level Sets, with the advantage that internal and external differentiation and pop-up integration are easy.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Exam Scope</span>
+            <span> The lecture notes clearly state that Metaballs and Level Sets will not be covered in subsequent chapters. The syllabus only covers concepts and formula forms in Chapter 04 (excluding PDE solvers). </span>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-4-1-mc">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 4.1-MC</span>
+              <span class="concept-name">Marching Cubes</span>
+              <span class="concept-en"> Implicit Field → Explicit Triangular Mesh Bridge </span>
+            </div>
+            <span class="concept-source">Ch 04 §4.1.4</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Since GPUs can only draw triangles at high speed, how do we convert CT scans or Metaballs into a triangular mesh? <strong>Marching Cubes</strong> We divide the space into small cube grids, and for each small cube, we consider the positive and negative signs of the 8 vertices. For any edge with opposite signs at both ends, we insert zero points proportionally, and then connect them to form triangles by referring to a table.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              <strong>Marching Cubes</strong> (Lorensen &amp; Cline, 1987) converts an implicit scalar field into an explicit triangle mesh by processing a regular 3D cubic grid cell-by-cell. Each cell’s 8 corners are classified as inside ($f<0$) or outside ($f>0$), giving $2^8 = 256$ configurations that reduce by symmetry to <strong>15 canonical topological cases</strong>. Triangle vertices along sign-changing edges are located by linear interpolation (Eq 4.1). Halving the cell size increases the triangle count by roughly a factor of <strong>8</strong> (per course notes §4.1.4).
+            </p>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> Each voxel with 8 vertices produces $2^8=256$ types of internal and external states, which are reduced to 15 tabulated topologies due to symmetry. Edge intersections are located using linear interpolation according to Eq 4.1. When the grid step size is halved, the ratio of voxels to triangles increases by approximately 8 times.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Morphism Role</span>
+            <span> represents the core transformation mapping in the full course Olog graph from <strong>Implicit Scalar Field → Explicit Triangle Mesh</strong> (<code>maps</code>). </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-4-1">
+          <div class="eq-top">
+            <span class="eq-id">Eq 4.1 · Marching Cubes Linear Edge Zero-Crossing</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← Sign-changing cube corners fA, fB</span>
+              <span class="eq-flow-tag">→ Outputs Explicit Mesh Vertex P</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$t = \frac{f_A}{f_A - f_B} \in (0, 1), \qquad P = A + t\,(B - A)$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">fA, fB</span><span class="eq-term-desc">Opposite-sign implicit field values at cube edge endpoints $A$ and $B$.</span>
+              <span class="eq-term-sym">t</span><span class="eq-term-desc">Interpolation parameter where $(1-t)f_A + t f_B = 0$ vanishes exactly along edge $AB$.</span>
+            </div>
+          </div>
+        </div>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Interactive Lab 4-1 · 2D Implicit Field, CSG, Metaballs &amp; Zero-Crossing Grid</div>
+          <div class="bezel-inner">
+            <div id="widget-implicit"></div>
+          </div>
+          <figcaption class="bezel-caption">
+            Compare the sharp Boolean corners of <code>min/max</code> with the smooth blending of <code>Metaballs</code> when they are close; reducing the Grid Res can help you see the resolution loss and Aliasing when extracting isocal planes from discrete grids.
+          </figcaption>
+        </figure>
+
+        <h3 id="sec-4-2" data-toc-label="4.2 Explicit Surfaces & Duality">4.2 Explicit Representations &amp; Implicit vs. Explicit Duality</h3>
+
+        <div class="concept-card" id="def-4-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 4.2</span>
+              <span class="concept-name">Explicit Surface Representations</span>
+              <span class="concept-en"> Explicit Surface Representation </span>
+            </div>
+            <span class="concept-source">Ch 04 §4.2 · Slides 12–14</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Explicit means a machine that directly outputs coordinates: given a parameter $(u,v)$ (such as latitude and longitude), the surface point $(x,y,z)$ can be calculated immediately, making sampling and plotting very easy. However, in the opposite direction, determining whether a spatial point exists or not is much more difficult to answer directly.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              An <strong>Explicit Representation</strong> enumerates surface points directly, typically via a parametric map $f : \mathbb{R}^2 \to \mathbb{R}^3,\; (u,v) \mapsto (x(u,v), y(u,v), z(u,v))$ (e.g., sphere $(\cos u \sin v, \sin u \sin v, \cos v)$). Major explicit forms include <strong>Point Clouds</strong> (unordered scanner samples with no connectivity), <strong>Polygon Meshes</strong> (standard for real-time rendering), <strong>NURBS</strong> (Ch 18), and <strong>Subdivision Surfaces</strong> (Ch 19).
+            </p>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> explicitly represents a surface point (point cloud, mesh, NURBS, splined surface) by listing it directly or through parameter mapping. Sampling and rendering are straightforward, but testing internal features can be challenging.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Exam Trade-Off</span>
+            <span> Implicit and Explicit happen to have a complete trade-off on "Inside/Outside Test" and "Surface Sampling." </span>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="editorial-table">
+            <thead>
+              <tr><th>Criterion</th><th>Implicit $f(x,y,z)=0$</th><th>Explicit $f(u,v)\mapsto (x,y,z)$ / Mesh</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Inside / Outside Test</td><td><strong>Trivial</strong> (single evaluation with positive and negative values)</td><td><strong>Hard</strong> (No simple algebraic criteria)</td></tr>
+              <tr><td>Surface Sampling &amp; Rendering</td><td><strong>Hard</strong> (Numerical solution or Marching Cubes)</td><td><strong>Trivial</strong> (Direct parameterization or rendering to GPU rasterizer)</td></tr>
+              <tr><td>Booleans &amp; Topology Changes</td><td><strong>Natural</strong> (CSG <code>min/max</code>, fluid blending/splitting)</td><td><strong>Fragile</strong> (Prone to T-junction non-manifold structures)</td></tr>
+              <tr><td>Direct Control &amp; UV Attributes</td><td>Difficult to bind on deformable surfaces $(u,v)$</td><td><strong>Natural</strong> (Native with vertex attributes and parameter fields)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="sec-4-3" data-toc-label="4.3 Mesh Topology, Manifold & Euler">4.3 Polygon Meshes: $(P,K)$, 2-Manifold, Orientability &amp; Euler</h3>
+
+        <p>
+          From Ch 04 to Ch 19, <strong>Polygon Mesh</strong> is absolutely core. Understanding the fundamental principles of grid algorithms involves completely separating <strong> Geometry, $P$ (where the points are located), </strong> and <strong> Connectivity/Topology, $K$ (who is connected to whom), and </strong>.
+        </p>
+
+        <div class="concept-card" id="def-4-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 4.3</span>
+              <span class="concept-name">Polygon Mesh $\mathcal{M} = (P, K)$</span>
+              <span class="concept-en"> Definition of a binary pair for geometry and topology </span>
+            </div>
+            <span class="concept-source">Ch 04 §4.3 · Slides 15–16</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Think of a net in 3D space: the positions of the knots are represented by <strong>Geometry $P$</strong>, and the way the ropes connect the knots to form edges and meshes is represented by <strong>Connectivity $K$</strong>. Even if you crumple the net up (a drastic change is represented by $P$), as long as the ropes remain connected and the topology remains intact, $K$ remains unchanged.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              A <strong>Polygon Mesh</strong> is a pair $\mathcal{M} = (P, K)$, where <strong>Geometry</strong> $P = \{\mathbf{p}_i \in \mathbb{R}^3 \mid 1 \le i \le n\}$ lists vertex positions, and <strong>Connectivity</strong> $K = V \cup E \cup F$ is an <strong>Abstract Simplicial Complex</strong> over $\{1,\dots,n\}$ closed under taking subsets: $\{j,k\} \in E \iff \exists f \in F$ containing $\{j,k\}$, and $\{j\} \in V \iff \exists e \in E$ containing $j$.
+            </p>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> The grid is defined by a set of vertex coordinates $P$ and abstract simplicial complexes that satisfy subset closure $K = V \cup E \cup F$ (each edge must belong to at least one face, and each point must belong to at least one edge).
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Key Distinction</span>
+            <span>Visual inspection catches bad <em>geometry</em> $P$, but misses broken <em>connectivity</em> $K$—requiring explicit manifold validation.</span>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-4-4">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 4.4</span>
+              <span class="concept-name">2-Manifold Condition, Watertight Meshes &amp; Repair</span>
+              <span class="concept-en"> Conditions for two-dimensional manifolds, watertight meshes and non-manifold repairs </span>
+            </div>
+            <span class="concept-source">Ch 04 §4.4, §4.7 · Slides 17–20</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              If an ant stands at any point within a curved surface and looks around, its feet always appear to be on a flat surface (when standing on the boundary, it looks like half a flat surface), this is considered a valid <strong>2-Manifold</strong>. If three surfaces meet at a single edge (like the intersection of book pages), or if two cones meet at the vertices, this becomes a <strong>Non-Manifold</strong>.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>A mesh satisfies the <strong>2-Manifold Condition</strong> (a pure connectivity property depending only on $K$, <em>independent of $P$</em>) iff:</p>
+            <ol>
+              <li><strong>Edge Condition</strong>: Every interior edge is shared by exactly <strong>2 faces</strong>; every boundary edge belongs to exactly <strong>1 face</strong>.</li>
+              <li><strong>Vertex Condition</strong>: Faces incident to every interior vertex form a <strong>single connected disk (fan)</strong>; faces incident to every boundary vertex form a <strong>single half-disk</strong>.</li>
+            </ol>
+            <p style="margin-top:6px;">
+              A manifold mesh with no boundary edges is <strong>Closed (Watertight)</strong>, required for 3D printing, fluid simulation, and solid Booleans. Common <strong>Non-Manifold</strong> causes: Boolean <strong>T-junctions</strong> (3 faces on an edge), near-coincident duplicate vertices, and zero-area degenerate faces; repair pipelines detect invalid valences, stitch vertices within tolerance $\epsilon$, split/merge offending edges, and remove degenerate faces.
+            </p>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> 2-Manifold is a pure topological property (independent of vertex coordinates $P$): interior edges belong to exactly 2 faces, boundary edges belong to exactly 1 face, interior points adjacent to faces form a single sector, and boundary points form a single semi-sector; without boundary edges, it is a Closed/Watertight watertight mesh.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Classic Exam Trap</span>
+            <span> Randomly disrupting 8 vertexes of a legitimate cube grid to any position in space, it <strong> remains 2-Manifold </strong> because $K$ is completely unchanged! </span>
+          </div>
+        </div>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Fig 4-1 · Valid 2-Manifold vs. Non-Manifold Edge &amp; Non-Manifold Vertex</div>
+          <div class="bezel-inner">
+            <svg viewBox="0 0 700 185" width="700" height="185" role="img" aria-label="Manifold vs Non-manifold cases">
+              <rect x="12" y="12" width="212" height="162" rx="7" fill="#FDF8F2" stroke="#5C654B" stroke-width="1.5"/>
+              <text x="118" y="34" text-anchor="middle" font-size="12.2" font-weight="700" fill="#5C654B">✓ Valid 2-Manifold (1 Disk)</text>
+              <polygon points="118,96 74,72 104,52" fill="rgba(142,151,121,0.28)" stroke="#5C654B"/>
+              <polygon points="118,96 104,52 146,56" fill="rgba(142,151,121,0.18)" stroke="#5C654B"/>
+              <polygon points="118,96 146,56 164,96" fill="rgba(142,151,121,0.28)" stroke="#5C654B"/>
+              <polygon points="118,96 164,96 138,132" fill="rgba(142,151,121,0.18)" stroke="#5C654B"/>
+              <polygon points="118,96 138,132 88,128" fill="rgba(142,151,121,0.28)" stroke="#5C654B"/>
+              <polygon points="118,96 88,128 74,72" fill="rgba(142,151,121,0.18)" stroke="#5C654B"/>
+              <circle cx="118" cy="96" r="4.5" fill="#5C654B"/>
+              <text x="118" y="158" text-anchor="middle" font-size="11" fill="#4A3F37">Interior edge = 2 faces · 1 fan</text>
+
+              <rect x="244" y="12" width="212" height="162" rx="7" fill="#FDF8F2" stroke="#C4704F" stroke-width="1.5"/>
+              <text x="350" y="34" text-anchor="middle" font-size="12.2" font-weight="700" fill="#C4704F">✗ Non-Manifold Edge (3 Faces)</text>
+              <polygon points="350,56 350,126 286,108" fill="rgba(196,112,79,0.20)" stroke="#8D8276"/>
+              <polygon points="350,56 350,126 414,108" fill="rgba(196,112,79,0.28)" stroke="#8D8276"/>
+              <polygon points="350,56 350,126 392,62" fill="rgba(158,109,67,0.32)" stroke="#8D8276"/>
+              <line x1="350" y1="56" x2="350" y2="126" stroke="#C4704F" stroke-width="3.2"/>
+              <text x="350" y="158" text-anchor="middle" font-size="11" fill="#4A3F37">Violates Edge Condition (3 faces)</text>
+
+              <rect x="476" y="12" width="212" height="162" rx="7" fill="#FDF8F2" stroke="#C4704F" stroke-width="1.5"/>
+              <text x="582" y="34" text-anchor="middle" font-size="12.2" font-weight="700" fill="#C4704F">✗ Non-Manifold Vertex (Pinch)</text>
+              <polygon points="582,94 528,62 528,124" fill="rgba(196,112,79,0.25)" stroke="#8D8276"/>
+              <polygon points="582,94 636,62 636,124" fill="rgba(196,112,79,0.25)" stroke="#8D8276"/>
+              <circle cx="582" cy="94" r="5.5" fill="#C4704F"/>
+              <text x="582" y="158" text-anchor="middle" font-size="11" fill="#4A3F37">Violates Vertex Condition (2 fans)</text>
+            </svg>
+          </div>
+        </figure>
+
+        <div class="concept-card" id="def-4-5">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 4.5</span>
+              <span class="concept-name">Face Orientation &amp; Orientability</span>
+              <span class="concept-en"> Surface Orientation and Orientability </span>
+            </div>
+            <span class="concept-source">Ch 04 §4.5 · Slides 21–22</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              The orientation of individual triangles is determined by the CCW order. To ensure continuity on the "outside" of the entire surface, whenever two adjacent triangles share a common edge, they must <strong> move in opposite directions along that common edge </strong>. If the arrangement is always conflicting, like in a Möbius strip, it is an unorientable surface.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              A face’s <strong>Orientation</strong> is determined by vertex winding order (<strong>CCW = front face</strong>, outward normal by Eq 3.5). A mesh is <strong>Orientable</strong> iff face orientations can be chosen consistently so that every shared interior edge is traversed in <strong>opposite directions</strong> by its two incident faces. Every manifold mesh homeomorphic to a sphere or disk is orientable; every non-orientable closed mesh embedded in $\mathbb{R}^3$ must self-intersect.
+            </p>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> The shared interior edges are traversed by two adjacent faces, which satisfies orientability; a closed, non-orientable surface in three-dimensional space must intersect itself.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Structural Consequence</span>
+            <span> "Shared edges are traversed in opposite directions on both sides" ensures that the following text <strong>Half-Edge</strong> can unambiguously split each internal edge into a pair of opposite edges. <code>twin</code> Half-edge. </span>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-4-6">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 4.6</span>
+              <span class="concept-name">Euler’s Formula &amp; Large Triangle Mesh Statistics</span>
+              <span class="concept-en"> Euler's formula and the statistical ratio of triangular meshes </span>
+            </div>
+            <span class="concept-source">Ch 04 §4.6 · Slides 23–25</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              No matter how many 10,000 sides of the grid are, $V - E + F$ is always equal to 2; every additional hole in the ring (Genus $g$) is reduced by 2. Add to the two-way count of "3 sides per triangle, 2 sides per side" and lock the gold ratio of the large triangle immediately: <strong> $F \approx 2V$, $E \approx 3V$, average Valence $\approx 6$! </strong>
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              For any closed 2-manifold mesh of <strong>Genus</strong> $g$ (number of handles), the generalized <strong>Euler’s Formula</strong> states $\chi = V - E + F = 2(1 - g)$, where $\chi$ is the <strong>Euler Characteristic</strong> ($2$ for a sphere, $0$ for a torus). In a closed triangulation ($3F = 2E$), this implies $F = 2V - 4 \approx 2V$, $E \approx 3V$, and an average vertex <strong>Valence (Degree)</strong> $\overline{\deg}(v) = 2E/V \approx 6$.
+            </p>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong> Combining the generalized Euler formula $V-E+F = 2(1-g)$ with $3F=2E$ shows that a large closed triangle mesh has about twice as many faces and three times as many edges as vertices. Its average vertex valence is about 6.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Downstream Use</span>
+            <span> Valence = 6 is the maximum point of the target rule for Ch 17 <strong>Regular Remeshing</strong> and Ch 19 <strong>Loop Subdivision</strong>. </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-4-2">
+          <div class="eq-top">
+            <span class="eq-id">Eq 4.2 &amp; 4.3 · Euler Derivation of $V : E : F \approx 1 : 3 : 2$</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← Closed 2-Manifold Triangulation</span>
+              <span class="eq-flow-tag">→ Feeds Ch 17 Regularity &amp; Memory Budgets</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$V - E + F = 2(1 - g), \quad 3F = 2E \implies E = \tfrac{3}{2}F \implies \begin{cases} F \approx 2V \\ E \approx 3V \\ \overline{\deg}(v) = \dfrac{2E}{V} \approx 6 \end{cases}$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">3F = 2E</span><span class="eq-term-desc">Double-counting edge–face incidences: each triangle has 3 edges, each interior edge belongs to 2 triangles.</span>
+              <span class="eq-term-sym">F = 2V − 4</span><span class="eq-term-desc">Substituting $E = \frac{3}{2}F$ into $V - E + F = 2$ gives $V - \frac{1}{2}F = 2$. Check (icosphere): $V=642, E=1920, F=1280 \implies 642 - 1920 + 1280 = 2$.</span>
+              <span class="eq-term-sym">Σ deg(v) = 2E</span><span class="eq-term-desc">Each edge has 2 endpoints, so total degree is $2E \approx 6V$, giving average valence $\approx 6$.</span>
+            </div>
+          </div>
+        </div>
+
+        <h3 id="sec-4-8" data-toc-label="4.4 Mesh Data Structures & Half-Edge">4.4 Mesh Data Structures: IFS vs. Half-Edge (DCEL)</h3>
+
+        <p>
+          Select which memory structure to store $\mathcal{M}=(P,K)$, with the core weighing between <strong> compact current rendering </strong> and <strong> local adjay query </strong>. Geometric processing requires an efficient answer to category 9 local adjacency query (<code>VV, VF, VE, FV, FF, FE, EV, EF, EE</code>).
+        </p>
+
+        <div class="table-scroll" id="def-4-8-ifs">
+          <table class="editorial-table">
+            <thead>
+              <tr><th>Data Structure</th><th>Storage Layout</th><th>Adjacency Query</th><th>Best For &amp; Trade-Offs</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Polygon Soup</strong></td>
+                <td>Flat list of triangles repeating 3 vertex coords each</td>
+                <td class="mono">O(F)</td>
+                <td>Easy to dump, but duplicates vertices ~6× and cannot update shared vertices in one place.</td>
+              </tr>
+              <tr>
+                <td><strong>Indexed Face Set (IFS)</strong></td>
+                <td>Unique Vertex Buffer + integer Index Buffer</td>
+                <td class="mono">O(F) / O(V)</td>
+                <td><strong>GPU Rendering Standard</strong> (OBJ, PLY, glTF). Compact &amp; cache-coherent, but lacks explicit adjacency.</td>
+              </tr>
+              <tr>
+                <td><strong>Half-Edge (DCEL)</strong></td>
+                <td>2 opposite directed half-edges per edge, 5 pointers each</td>
+                <td class="mono"><strong>O(1) / step</strong></td>
+                <td><strong>Geometry Processing Standard</strong> (CGAL, OpenMesh, Blender). Cons: extra pointer memory &amp; incoherent memory access.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="concept-card" id="def-4-8-he">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 4.8</span>
+              <span class="concept-name">Half-Edge Data Structure (DCEL) &amp; Atomic Edge Operations</span>
+              <span class="concept-en"> Half-edge data structure and the three main atomic edge operations </span>
+            </div>
+            <span class="concept-source">Ch 04 §4.8.3, §4.9 · Slides 32–43</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Since every internal edge of a orientable 2-Manifold has been traversed by two faces in opposite directions, we simply split each undirected edge into two back-to-back single-arrows (<strong>Half-Edge</strong>): each arrow only covers the face on its left side. Remember the next <code>next</code> and the <code>twin</code> on the opposite side of the road. Thus, no matter how large the model is, local neighborhood finding and topological surgery can always be done in constant time ($O(1)$).
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              In the <strong>Half-Edge Data Structure (Doubly Connected Edge List, DCEL)</strong>, every undirected edge $\{i,j\}$ splits into two oppositely directed half-edges. Each half-edge stores 5 pointers: <code>twin</code> (opposite half-edge), <code>next</code> (next CCW half-edge around the same face), <code>prev</code> (previous half-edge, optional), <code>origin</code> (tail vertex; also called <code>start</code> in slides), and <code>face</code> (incident face to its left). Each vertex stores one outgoing half-edge (<code>v.he</code>) and each face stores one bounding half-edge (<code>f.he</code>). All 9 local adjacency queries run in <strong>$O(1)$ per element</strong> (e.g., 1-ring <code>VV</code> runs in $O(\deg(v))$ via <code>curr = curr.twin.next</code>).
+            </p>
+            <p id="def-4-8-ops" style="margin-top:8px;"><strong>Three $O(1)$ Atomic Edge Operations</strong> (must preserve 2-manifoldness):</p>
+            <ul>
+              <li><strong>Edge Flip</strong>: Replaces shared edge $\{a,b\}$ with $\{c,d\}$; no elements created/deleted (used in Delaunay triangulation &amp; Ch 17 Remeshing).</li>
+              <li><strong>Edge Split</strong>: Inserts midpoint $m$ on $\{a,b\}$, splitting 2 triangles into 4 (1-to-4 split when uniform; used in Ch 19 Loop Subdivision &amp; Ch 17).</li>
+              <li><strong>Edge Collapse</strong>: Merges endpoints $a,b$ into one vertex, removing the edge and 2 adjacent triangles (basic step in Ch 12 Mesh Simplification / Progressive Meshes).</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> Each half side contains five pointers, supporting all 9 types of queries and the three types of local atomic editing: Flip/Split/Collapse. <code>twin/next/prev/origin/face</code> All operations are completed in each step. $O(1)$
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Workflow &amp; Alternatives</span>
+            <span>load <strong>Indexed Face Set</strong> → convert $O(V+F)$ to <strong>Half-Edge</strong> to edit/process → convert back to <strong>Indexed Face Set</strong> for GPU rendering. Alternatives (conceptual only, §4.9): <em>Winged-Edge</em> (handles non-orientable, heavier), <em>Corner Table</em> (compact/cache-friendly), <em>Quad-Edge</em> (primal + dual for Delaunay).</span>
+          </div>
+        </div>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Fig 4-2 · Three $O(1)$ Atomic Edge Operations on Half-Edge Meshes</div>
+          <div class="bezel-inner">
+            <svg viewBox="0 0 700 180" width="700" height="180" role="img" aria-label="Atomic Edge Operations: Flip, Split, Collapse">
+              <defs>
+                <marker id="op-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0 1L9 5L0 9z" fill="#9E6D43"/>
+                </marker>
+              </defs>
+
+              <rect x="10" y="10" width="218" height="160" rx="7" fill="#FDF8F2" stroke="#9E9284"/>
+              <text x="119" y="32" text-anchor="middle" font-size="12.2" font-weight="700" fill="#1F1E1B">1. Edge Flip</text>
+              <polygon points="56,52 94,95 56,138 18,95" fill="rgba(158,109,67,0.12)" stroke="#5C534B"/>
+              <line x1="56" y1="52" x2="56" y2="138" stroke="#C4704F" stroke-width="2.4"/>
+              <line x1="103" y1="95" x2="130" y2="95" stroke="#9E6D43" stroke-width="1.8" marker-end="url(#op-arr)"/>
+              <polygon points="180,52 218,95 180,138 142,95" fill="rgba(142,151,121,0.18)" stroke="#5C534B"/>
+              <line x1="142" y1="95" x2="218" y2="95" stroke="#5C654B" stroke-width="2.4"/>
+              <text x="119" y="158" text-anchor="middle" font-size="10.8" fill="#5C534B">Pointer rewire only · Ch 17</text>
+
+              <rect x="241" y="10" width="218" height="160" rx="7" fill="#FDF8F2" stroke="#9E9284"/>
+              <text x="350" y="32" text-anchor="middle" font-size="12.2" font-weight="700" fill="#1F1E1B">2. Edge Split</text>
+              <polygon points="287,52 325,95 287,138 249,95" fill="rgba(158,109,67,0.12)" stroke="#5C534B"/>
+              <line x1="287" y1="52" x2="287" y2="138" stroke="#C4704F" stroke-width="2.4"/>
+              <line x1="334" y1="95" x2="361" y2="95" stroke="#9E6D43" stroke-width="1.8" marker-end="url(#op-arr)"/>
+              <polygon points="411,52 449,95 411,138 373,95" fill="rgba(56,92,143,0.14)" stroke="#5C534B"/>
+              <line x1="411" y1="52" x2="411" y2="138" stroke="#385C8F" stroke-width="2"/>
+              <line x1="373" y1="95" x2="449" y2="95" stroke="#385C8F" stroke-width="2"/>
+              <circle cx="411" cy="95" r="4.5" fill="#385C8F"/>
+              <text x="350" y="158" text-anchor="middle" font-size="10.8" fill="#5C534B">2 → 4 faces · Ch 17 &amp; Ch 19</text>
+
+              <rect x="472" y="10" width="218" height="160" rx="7" fill="#FDF8F2" stroke="#9E9284"/>
+              <text x="581" y="32" text-anchor="middle" font-size="12.2" font-weight="700" fill="#1F1E1B">3. Edge Collapse</text>
+              <polygon points="518,52 556,95 518,138 480,95" fill="rgba(158,109,67,0.12)" stroke="#5C534B"/>
+              <line x1="518" y1="52" x2="518" y2="138" stroke="#C4704F" stroke-width="2.4"/>
+              <circle cx="518" cy="52" r="3.5" fill="#C4704F"/>
+              <circle cx="518" cy="138" r="3.5" fill="#C4704F"/>
+              <line x1="565" y1="95" x2="592" y2="95" stroke="#9E6D43" stroke-width="1.8" marker-end="url(#op-arr)"/>
+              <line x1="606" y1="95" x2="676" y2="95" stroke="#5C534B" stroke-width="1.6"/>
+              <line x1="641" y1="58" x2="641" y2="132" stroke="#5C534B" stroke-width="1.6" stroke-dasharray="3,3"/>
+              <circle cx="641" cy="95" r="5" fill="#9E6D43"/>
+              <text x="581" y="158" text-anchor="middle" font-size="10.8" fill="#5C534B">−1 edge, −2 faces · Ch 12 LOD</text>
+            </svg>
+          </div>
+        </figure>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Interactive Lab 4-2 · Half-Edge 1-Ring VV &amp; Face FV Traversal Stepper</div>
+          <div class="bezel-inner">
+            <div id="widget-halfedge"></div>
+          </div>
+          <figcaption class="bezel-caption">
+            Click <code>Step →</code> or <code>Auto Play ▶</code>：Observe the repeated paths on the CCW plane <code>curr = curr.twin.next</code> Why is it collected exactly in a clockwise direction? <code>v₀</code> The entire 1-ring neighbors, with a total complexity that is strictly... $O(\deg(v_0))$。
+          </figcaption>
+        </figure>
+
+        <!-- ================================================================
+             PILLAR I LEVEL 3: PROBLEM-SOLVING WALKTHROUGHS
+             ================================================================ -->
+        <h2 id="pillar-1-problems" data-toc-label="Level 3 · Problem Lab">Level 3 · Problem-Solving Walkthroughs (Pillar I)</h2>
+
+        <p>
+          The following two final-style comprehensive cases truly integrate the concepts, English definitions, and formulas from Ch 01–04 to solve the problem.
+        </p>
+
+        <section class="problem-card" id="prob-1-1">
+          <div class="problem-kicker">Problem 1.1 · Pivot Rotation, Winding Order &amp; Lambertian Diffuse</div>
+          <h3>Question: Triangular circumvention point $P_0=(2,3,0)$ rotates CCW $90^\circ$ within $xy$ plane to change post vertex, Outlook Normal and Diffuse Illumination</h3>
+          <p>
+            Given the vertices of the CCW triangle $A=(2,3,0)$, $B=(4,3,0)$, $C=(2,5,0)$, and the direction of the unit light source $\hat{\mathbf{l}} = (0, \frac{\sqrt{2}}{2}, \frac{\sqrt{2}}{2})^T$.
+          </p>
+          <div class="chip-row">
+            <a class="xref-pill" href="#def-3-3">↗ Def 3.3 Homogeneous Coords</a>
+            <a class="xref-pill" href="#eq-3-2">↗ Eq 3.3 Pivot Rotation</a>
+            <a class="xref-pill" href="#eq-3-5">↗ Eq 3.5 Cross Normal</a>
+            <a class="xref-pill" href="#def-3-6">↗ Def 3.6 Dot Diffuse</a>
+          </div>
+          <ol>
+            <li><strong>Compose 4×4 Matrix (right-to-left)</strong>: According to Eq 3.3, apply $\mathbf{T}(-2,-3,0)$, $\mathbf{R}_z(90^\circ)$, and $\mathbf{T}(2,3,0)$ in sequence:
+              $$\mathbf{M} = \mathbf{T}(2,3,0)\,\mathbf{R}_z(90^\circ)\,\mathbf{T}(-2,-3,0) = \begin{bmatrix}0 & -1 & 0 & 5\\ 1 & 0 & 0 & 1\\ 0 & 0 & 1 & 0\\ 0 & 0 & 0 & 1\end{bmatrix}$$
+            </li>
+            <li><strong>Transform Homogeneous Points ($w=1$)</strong>: Left by vertex $A'=(2,3,0)$, $B'=(2,5,0)$, $C'=(0,3,0)$.</li>
+            <li><strong>Compute Outward Normal &amp; Area (Eq 3.5)</strong>: New border vector $\mathbf{e}_1' = B'-A' = (0,2,0)^T$, $\mathbf{e}_2' = C'-A' = (-2,0,0)^T$, $\mathbf{e}_1' \times \mathbf{e}_2' = (0,0,4)^T \implies \hat{\mathbf{n}}' = (0,0,1)^T$, Area $= \frac{1}{2}|4| = 2$.</li>
+            <li><strong>Evaluate Lambertian Diffuse (Def 3.6)</strong>：$\max(0, \hat{\mathbf{n}}' \cdot \hat{\mathbf{l}}) = \frac{\sqrt{2}}{2} \approx 0.707$。</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: When directly multiplying the light source vector with $\mathbf{M}$ and $\hat{\mathbf{l}} = (0, \frac{\sqrt{2}}{2}, \frac{\sqrt{2}}{2}, 0)^T$, will it be affected by the $(5,1,0)$ translation term? If a single-axis Negative Scaling ($s_x=-1, s_y=1$) is applied, how will the Normal and Diffuse brightness change?</summary>
+            <div class="accordion-body">
+              <p><strong>Q1 (Ch 03 §3.9)</strong>: No. Because of the Véctor set $w=0$, the horizontal column $(5,1,0)$ multiplied by $0$ was automatically eliminated and only the rotating part was retained.</p>
+              <p><strong>Q2 (Ch 03 Slide 10–11 &amp; §3.7)</strong>: A negative scale along one axis is a reflection. It <strong>reverses the winding order (CCW → CW)</strong> and the cross product, so $\hat{\mathbf{n}}'$ becomes $(0,0,-1)^T$. Now $\hat{\mathbf{n}}'\cdot\hat{\mathbf{l}} = -\frac{\sqrt{2}}{2} < 0$. Clamping with $\max(0,\cdot)$ makes the diffuse term zero, and back-face culling rejects the triangle. In 2D, applying both $s_x=s_y=-1$ preserves orientation because it applies two reflections.</p>
+            </div>
+          </details>
+        </section>
+
+        <section class="problem-card" id="prob-1-2">
+          <div class="problem-kicker">Problem 1.2 · CT Level Set → Watertight Mesh → Processing &amp; GPU Delivery</div>
+          <h3>Given the 3D scalar field of a hospital CT scan, a Surface Smoothing needs to be performed in the backend, and then the result is sent to WebGL for real-time rendering at 60 fps. How should the complete geometric representation pipeline be designed?</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="#def-4-1">↗ Def 4.1 Level Set</a>
+            <a class="xref-pill" href="#def-4-1-mc">↗ Def 4.1-MC Marching Cubes</a>
+            <a class="xref-pill" href="#def-4-4">↗ Def 4.4 2-Manifold</a>
+            <a class="xref-pill" href="#eq-4-2">↗ Eq 4.3 Euler Stats</a>
+            <a class="xref-pill" href="#def-4-8-he">↗ Def 4.8 Half-Edge ↔ IFS</a>
+          </div>
+          <ol>
+            <li><strong>Implicit → Explicit (Marching Cubes)</strong>: Set the organizational enzyme density threshold to zero isosurface $f=0$, use the Marching Cubes body-by-case checklist and extract the Triangle Mesh (to weigh the grid resolution against the eight x growth costs) at the elliptical point of the Eq 4.1 plug.</li>
+            <li><strong>Topology Validation (2-Manifold &amp; Orientability)</strong>: Check that each edge is a 2-sided (Watertight without a border slit), that each point is adjacent to a single sector, and that it is unified into a uniform CCW outward unit.</li>
+            <li><strong>Scale Estimation via Euler’s Formula (Eq 4.3)</strong>: If the surface is extracted to expand the grid to $V = 500{,}000$ vertex, the $F \approx 1{,}000{,}000$, $E \approx 1{,}500{,}000$, average Valence $\approx 6$ can be immediately estimated.</li>
+            <li><strong>Representation Switching (IFS ↔ Half-Edge)</strong>: The back end of Smoothing (Ch 15) requires a high frequency 1-ring neighbour, so the $O(V+F)$ is first converted to <strong>Half-Edge</strong>, allowing each <code>VV</code> to be consumed only $O(\deg(v)) \approx O(6)$; once it is processed, then the closely coherent <strong>Indexed Face Set</strong> (Vertex Buffer + Index Buffer, e.g. glTF) is sent into WebGL GPU by SIMD to stabilize 60 fps.</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: If we skip Half-Edge and directly use Indexed Face Set for a full mesh 1-ring traversal, how much will the single-cycle complexity worsen?</summary>
+            <div class="accordion-body">
+              <p>The search for single vertex face Set requires linear scanning of all $F$ faces ($O(F)$; each of the $V$ vertex will deteriorate to $O(V \cdot F) \approx O(V^2)$ - the model of the 500,000 vertex is the $10^{11}$ tier cost, while Half-Edge only needs $O(V)$.</p>
+            </div>
+          </details>
+        </section>
+
+        <div class="takeaway-box">
+          <strong class="box-kicker">Pillar I Recap · Four Foundational Takeaways</strong>
+          <p>
+            <strong>1. Rendering &amp; GPU</strong>: Object-centric <strong>Rasterization</strong> + <strong>Z-Buffer</strong> + <strong>Triangle Buffers</strong> + <strong>SIMD</strong> exist to survive 186M+ Fragment Shader invocations/sec.<br>
+            <strong>2. Homogeneous Math</strong>: Lifting to 4D unifies all <strong>Affine Transformations</strong> into $4\times 4$ left-multiplied matrices and cleanly separates Points ($w=1$) from Vectors ($w=0$).<br>
+            <strong>3. Euclidean Ops</strong>: <strong>Dot Product</strong> gives lengths, angles &amp; diffuse lighting; <strong>Cross Product</strong> gives normals, areas &amp; winding; <strong>Gram–Schmidt</strong> builds orthonormal frames.<br>
+            <strong>4. Surfaces &amp; Meshes</strong>: <strong>Implicit</strong> vs. <strong>Explicit</strong> trade off inside/outside vs. sampling (bridged by <strong>Marching Cubes</strong>); meshes separate $P$ from $K$, using <strong>Half-Edge</strong> for $O(1)$ editing and <strong>Indexed Face Set</strong> for GPU rendering.
+          </p>
+        </div>
+
+        <nav class="pager-nav" aria-label="Page navigation">
+          <a class="pager-link" href="index.html">
+            <span class="pager-dir">← Back to Atlas</span>
+            <span class="pager-title">Atlas &amp; Olog Concept Graph</span>
+          </a>
+          <a class="pager-link" href="pillar-2-pipeline.html">
+            <span class="pager-dir">Next Pillar →</span>
+            <span class="pager-title">Pillar II · Core Pipeline (Ch 05–10)</span>
+          </a>
+        </nav>
+      </article>
+
+      <aside class="side-toc" aria-label="On this page">
+        <div class="toc-heading">Contents</div>
+        <ul class="toc-list" id="toc-desktop-list"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>COMP5411 · Pillar I Foundations (Ch 01–04) · Offline Static Edition</span>
+      <span> Click <kbd>N</kbd> to open the Notation drawer · Hover over the dashed line term to view the definition </span>
+    </div>
+    <div class="footer-checker" aria-hidden="true"></div>
+  </footer>
+
+  <script src="assets/vendor/katex/katex.min.js"></script>
+  <script src="assets/vendor/katex/auto-render.min.js"></script>
+  <script src="assets/js/dictionary-data.js"></script>
+  <script src="assets/js/glossary-data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/pillar1-widgets.js"></script>
+</body>
+</html>

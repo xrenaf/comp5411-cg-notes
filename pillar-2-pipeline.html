@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pillar II · Core Rendering Pipeline (Ch 05–10) · COMP5411 CG Atlas</title>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Primary Navigation">
+      <a class="nav-brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
+            <line x1="12" y1="2" x2="12" y2="22"/>
+            <line x1="2" y1="8" x2="22" y2="16"/>
+          </svg>
+        </span>
+        <span>COMP5411 · CG Atlas</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="index.html">Atlas</a>
+        <a class="nav-link" href="pillar-1-foundations.html">I. Foundations</a>
+        <a class="nav-link active" href="pillar-2-pipeline.html">II. Pipeline</a>
+        <a class="nav-link" href="pillar-3-realtime-advanced.html">III. Advanced RT</a>
+        <a class="nav-link" href="pillar-4-geometry.html">IV. Geometry</a>
+        <a class="nav-link" href="problems.html">Problem Lab</a>
+        <a class="nav-link" href="dictionary.html">Dictionary</a>
+      </div>
+      <div class="nav-actions">
+        <button type="button" class="btn-notation" data-open-notation>Dict / Notes <kbd>N</kbd></button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="page-wrap">
+    <div class="paper-grid has-toc">
+      <article class="paper-sheet">
+        <header class="article-header">
+          <h1 class="article-title">Pillar II · Core Real-Time Rendering Pipeline</h1>
+          <p class="article-subtitle">
+            Follow a triangle from the CPU <strong>Application Stage</strong> (Ch 05) through <strong>Geometry</strong> (Ch 06), <strong>Rasterization</strong> (Ch 07), <strong>Pixel Shading</strong> (Ch 08), <strong>Texture Filtering</strong> (Ch 09), and <strong>Framebuffer Operations and Deferred Shading</strong> (Ch 10).
+          </p>
+          <div class="meta-bar">
+            <span>Chapters 05–10</span>
+            <span class="meta-sep">·</span>
+            <span>3 Interactive Labs</span>
+            <span class="meta-sep">·</span>
+            <span>Strict Exam Scope (EXAM_SCOPE.md)</span>
+          </div>
+          <div class="tag-row">
+            <span class="tag tag-accent">Ch 05 App &amp; Three.js</span>
+            <span class="tag tag-accent">Ch 06 MVP &amp; GLSL</span>
+            <span class="tag tag-sage">Ch 07 Raster &amp; MSAA</span>
+            <span class="tag tag-sage">Ch 08 Phong</span>
+            <span class="tag tag-slate">Ch 09 TexFilter</span>
+            <span class="tag tag-slate">Ch 10 FrameOps</span>
+          </div>
+        </header>
+
+        <details class="toc-mobile">
+          <summary>Contents</summary>
+          <ul class="toc-list" id="toc-mobile-list" style="margin-top:10px;"></ul>
+        </details>
+
+        <!-- ================================================================
+             CHAPTER 05
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-05">
+          <div class="chapter-kicker">
+            <span>Chapter 05 · Application Stage</span>
+            <span>PDF 1–20 · Slides 1–39</span>
+          </div>
+          <h2 id="h-ch05" data-toc-label="Ch 05 · Application Stage">Ch 05 · Application Stage: WebGL &amp; Three.js Scene Setup</h2>
+          <p class="chapter-thesis">
+            <strong>Application Stage</strong> runs on the CPU, responsible for setting up the entire 3D stage (geometry, materials, lighting, camera, animation interaction) and submitting it to the GPU for rendering. This course implements this stage through the browser's native <strong>WebGL</strong> and a lightweight encapsulated library <strong>Three.js</strong>.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>User input, scene description, loaded meshes &amp; textures</div>
+            <div class="io-cell"><strong>Core Question</strong> What core objects need to be declared on the CPU side to enable continuous rendering by the GPU?</div>
+            <div class="io-cell"><strong>Output</strong>Draw calls, Vertex/Index Buffers &amp; Uniforms sent to GPU</div>
+          </div>
+        </section>
+
+        <p>
+          Directly writing bare WebGL requires manual management of buffer handles, compiling linked shaders, and binding properties, which is very cumbersome. <strong>Three.js</strong> abstracts away seven highly intuitive scene objects from WebGL, but the underlying mechanism is still <a class="xref-pill" href="pillar-1-foundations.html#def-2-2">↗ Def 2.2 Vertex/Index Buffer</a> that we learned from Pillar I.
+        </p>
+
+        <div class="concept-card" id="def-5-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 5.1</span>
+              <span class="concept-name">WebGL, Three.js Scene Objects &amp; Render Loop</span>
+              <span class="concept-en"> Core objects in the application phase and the rendering loop </span>
+            </div>
+            <span class="concept-source">Ch 05 §5.1–5.4, §5.7 · Slides 3–36</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Creating a Three.js scene always follows a fixed routine: combine the <code>Geometry</code> (skeleton) and <code>Material</code> (skin) into the <code>Mesh</code>, place the Mesh and <code>Light</code> into the <code>Scene</code> (stage), set up the <code>Camera</code> (eyes), and finally let the <code>WebGLRenderer</code> take pictures and render them to the HTML5 <code>&lt;canvas&gt;</code> in the <code>animate()</code> loop for each frame. By decoupling <code>Geometry</code> and <code>Material</code>, the same shape can have different materials, and the same material can be reused in different models.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>WebGL</strong>: A browser-based, OS-independent JavaScript implementation of OpenGL ES rendering locally on the client GPU into an HTML5 <code>&lt;canvas&gt;</code>, capable of compiling and executing GLSL shaders.</li>
+              <li><strong>Core Three.js Abstractions</strong>: <code>Scene</code> (hierarchical container where transforming a parent transforms children), <code>PerspectiveCamera(fov, aspect, near, far)</code> (defines the truncated pyramid <strong>View Frustum</strong>), <code>Geometry</code> (vertex/index buffers), <code>Material</code> (e.g., <code>MeshBasicMaterial</code> ignores lighting; <code>MeshPhongMaterial</code> responds to lights; <code>side: THREE.DoubleSide</code> disables back-face culling), <code>Mesh</code> (geometry + material + position/rotation/scale), <code>Light</code>, and <code>WebGLRenderer</code>.</li>
+              <li><strong><code>requestAnimationFrame(animate)</code></strong>: Preferred over <code>setTimeout</code> for two reasons: (1) synchronizes callbacks to the display’s refresh rate (e.g., 60 Hz or slower if GPU-bound); (2) pauses automatically when the browser tab/canvas is not visible, saving power.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> WebGL allows web pages to directly call the local GPU; Three.js encapsulates seven objects: Scene/Camera/Geometry/Material/Mesh/Light/Renderer; animation loops must use <code>requestAnimationFrame</code> to synchronize with the screen refresh rate and automatically go to sleep in the background.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Practical Details &amp; Scope</span>
+            <span> Critical Project Details (Slides 11-36): Window Zooming shall be updated <code>camera.aspect</code> and called <code>camera.updateProjectionMatrix()</code>; Ground shall be placed <code>y = -100.01</code> instead of <code>-100</code> to prevent occurrence at the bottom of a cube <strong>Z-Fighting</strong>; Object pick-up <code>Raycaster</code> requires contact from the mouse launch line. Press <code>EXAM_SCOPE.md</code>, systematically JavaScript Primer Appendix <strong> does not consider </strong>. </span>
+          </div>
+        </div>
+
+        <div class="bridge-box">
+          <strong>Bridge → Ch 06：</strong> In Three.js we just have to write <code>mesh.rotation.x += 0.005</code> and <code>new PerspectiveCamera(...)</code>, the bottom matrix is all hidden. Ch 06 completely opens the black box, extracts <strong>Model</strong>, <strong>View</strong> and <strong>Projection</strong> three 4x4 matrices from the first principle, and writes down the first custom GSL Vertex Shader.
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 06
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-06">
+          <div class="chapter-kicker">
+            <span>Chapter 06 · Geometry Stage</span>
+            <span>PDF 1–14 · Slides 1–43</span>
+          </div>
+          <h2 id="h-ch06" data-toc-label="Ch 06 · Geometry Stage">Ch 06 · Geometry Stage: MVP Matrices, Projection &amp; GLSL</h2>
+          <p class="chapter-thesis">
+            <strong>Geometry Stage</strong> Acted only independently on each <strong>Vertex</strong> (without changing the zoom connection) to deliver the vertex from the local Object Space via $\mathbf{v}_{\text{clip}} = \mathbf{P}\mathbf{V}\mathbf{M}\,\mathbf{v}$ to the Clip Space and then to hardware for Clipping, Perspective Divide and View Transport.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Per-vertex attributes (position, normal, uv) in Object Space</div>
+            <div class="io-cell"><strong>Core Question</strong> How to extrapolate M, V, P and non-linear psuedodepth and control the vertex with GLSL?</div>
+            <div class="io-cell"><strong>Output</strong>Window-space triangle vertices + per-vertex <code>varying</code> outputs</div>
+          </div>
+        </section>
+
+        <h3 id="sec-6-1" data-toc-label="6.1 Model & View Matrices">6.1 Model Transformation ($\mathbf{M}$) &amp; Viewing Transformation ($\mathbf{V}$)</h3>
+
+        <p>
+          Why do you want to break the transformation into <strong>Model ($\mathbf{M}$)</strong> and <strong>View ($\mathbf{V}$)</strong> two steps? The scenario contains three identical bull models: each cow model is at its own <strong>Object Space</strong> original point, <strong>Model Matrix</strong> in the normal order $\mathbf{M} = \mathbf{T}\mathbf{R}\mathbf{S}$ (first Scale, then around its original point, Rotate, last Translate, reference <a class="xref-pill" href="pillar-1-foundations.html#def-3-3">↗ Def 3.3</a>) and place the three cows in the same <strong>World Space</strong>. Then <strong>Viewing Matrix</strong> move the whole world new body so that the camera can sit at the original point and face the $-z$ axis!
+        </p>
+
+        <div class="concept-card" id="def-6-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 6.1</span>
+              <span class="concept-name">Camera Frame &amp; Viewing Matrix ($\mathbf{V}$)</span>
+              <span class="concept-en"> Derivation of the camera's standard orthogonal basis and view matrix </span>
+            </div>
+            <span class="concept-source">Ch 06 §6.3–6.4 · Slides 10–14</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Given camera position $\mathbf{e}$eye fixation $\mathbf{t}$(target) and a general upper hint $\mathbf{u}$(up) Why can't we just take it? $\mathbf{u}$ when the camera $y$ Axes? Because of the user's input $\mathbf{u}$ It's not usually perpendicular to the line of sight! So let's start with <a class="xref-pill" href="pillar-1-foundations.html#def-3-8">↗ Gram–Schmidt</a> Ideal Camera Coordinate Frame $\{\mathbf{e}_1,\mathbf{e}_2,\mathbf{e}_3\}$ rigged pose from camera to world $\mathbf{M}_{\text{cam}}$I'll do it again.<strong>Inversion</strong>The transpose of the view matrix from "world to camera" gives the result. $\mathbf{V}$。
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Model Matrix</strong>: Affine transform $\mathbf{M} = \mathbf{T}\mathbf{R}\mathbf{S}$ mapping Object Space → World Space (right-to-left: scale, then rotate about local origin, then translate).</li>
+              <li><strong>Camera Orthonormal Basis</strong>: Given eye $\mathbf{e}$, target $\mathbf{t}$, and up hint $\mathbf{u}$ (not parallel to $\mathbf{t}-\mathbf{e}$):
+                $\mathbf{e}_3 = \frac{\mathbf{e}-\mathbf{t}}{\|\mathbf{e}-\mathbf{t}\|}$ (points <em>backward</em> since camera looks down $-z$),
+                $\mathbf{e}_1 = \frac{\mathbf{u}\times\mathbf{e}_3}{\|\mathbf{u}\times\mathbf{e}_3\|}$ (viewer’s right),
+                $\mathbf{e}_2 = \mathbf{e}_3 \times \mathbf{e}_1$ (true orthogonal up).</li>
+              <li><strong>Viewing Matrix (Rigid Inverse)</strong>: Since $\mathbf{M}_{\text{cam}} = \mathbf{T}(\mathbf{e})\mathbf{R}$ maps Camera → World with columns $(\mathbf{e}_1, \mathbf{e}_2, \mathbf{e}_3, \mathbf{e})$, its inverse maps World → Eye Space via $\mathbf{V} = \mathbf{M}_{\text{cam}}^{-1} = \mathbf{R}^T\mathbf{T}(-\mathbf{e})$ (Eq 6.1). When $\mathbf{V} = \mathbf{I}$, the camera sits at the world origin looking down $-z$, with $+x$ right and $+y$ up.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong>First establish the three orthogonal axes of the camera$\mathbf{e}_3$ deviation from the line of sight,$\mathbf{e}_1$ rightward,$\mathbf{e}_2$ First, find the inverse of the rigid transformation from the "camera to the world". $\mathbf{V} = \mathbf{R}^T\mathbf{T}(-\mathbf{e})$The base vectors become the rows of the matrix, with the right side being... $-\mathbf{e}_i \cdot \mathbf{e}$。
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Notation Note</span>
+            <span> PPT Slides 11–13 use 0 subscripts $(\mathbf{e}_0,\mathbf{e}_1,\mathbf{e}_2)$ and eye points $\mathbf{o}$. In PDF §6.4, they use 1 subscripts $(\mathbf{e}_1,\mathbf{e}_2,\mathbf{e}_3)$ and eye points $\mathbf{e}$. The geometric meanings are completely equivalent. </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-6-1">
+          <div class="eq-top">
+            <span class="eq-id">Eq 6.1 · Viewing Matrix $\mathbf{V}$ (lookAt)</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← Ch 03 Gram–Schmidt &amp; R⁻¹ = Rᵀ</span>
+              <span class="eq-flow-tag">→ Feeds MVP = P V M &amp; Ch 14 Stereo View</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$\mathbf{V} = \mathbf{R}^T\mathbf{T}(-\mathbf{e}) = \begin{bmatrix} \mathbf{e}_1^T & -\mathbf{e}_1 \cdot \mathbf{e} \\ \mathbf{e}_2^T & -\mathbf{e}_2 \cdot \mathbf{e} \\ \mathbf{e}_3^T & -\mathbf{e}_3 \cdot \mathbf{e} \\ \mathbf{0}^T & 1 \end{bmatrix}$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">Rows e₁ᵀ, e₂ᵀ, e₃ᵀ</span><span class="eq-term-desc">Orthonormal camera axes as rows ($\mathbf{R}^T$ rotates world vectors into eye axes).</span>
+              <span class="eq-term-sym">−eᵢ · e</span><span class="eq-term-desc">Negated projection of eye position $\mathbf{e}$ onto each axis: shifts world so eye lands at $(0,0,0)$.</span>
+            </div>
+          </div>
+        </div>
+
+        <h3 id="sec-6-2" data-toc-label="6.2 Perspective & Orthographic Projection">6.2 Projection Matrix ($\mathbf{P}$), Projection Normalization &amp; Pseudodepth</h3>
+
+        <p>
+          In eye space, the camera sits at the origin and looks along $-z$, so visible objects have $z < 0$. By similar triangles, when the projection plane is at distance $d$, the projected coordinates are $x' = \frac{dx}{-z},\; y' = \frac{dy}{-z}$. An ordinary 3×3 matrix cannot divide by the coordinate $z$. <strong>Homogeneous Coordinates</strong> supply the division by $w$. Set the fourth row to $(0, 0, -1, 0)$ so $w_c = -z$, giving the perspective foreshortening.
+        </p>
+
+        <div class="concept-card" id="def-6-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 6.2</span>
+              <span class="concept-name">Projection Normalization, Pseudodepth &amp; Perspective / Ortho Matrices</span>
+              <span class="concept-en"> Projection normalization, nonlinear pseudo-depth, and two types of projection matrices </span>
+            </div>
+            <span class="concept-source">Ch 06 §6.5 · Slides 15–25</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              <strong>Projection Normalization</strong> It did something very clever: it made the object in front of the camera look like a flat-topped pyramid. <strong>View Frustum</strong>， forcibly shaping into a standard cube $[-1, 1]^3$（<strong>Canonical View Volume</strong>）。 Objects in the distance appear physically compressed and scaled down, and the lines of sight that originally converge at the eyes all become parallel to $z$ Straight line of the axis——thus, it is convenient to use constants for Clipping later, or to discard it directly $z$ Projected onto the screen!<br>
+              At the same time, in order to preserve the order before and after Z-Buffer, we do not need to have a real Euros distance, just one <strong> single-tone incremental Pseudodepth $z'$ </strong> will show the near plane $z=-n$ to $-1$, the distant plane $z=-f$ to $+1$.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Projection Normalization</strong>: Maps the truncated-pyramid View Frustum $[l,r]\times[b,t]$ between $z=-n$ and $z=-f$ into the axis-aligned <strong>Canonical View Volume</strong> $[-1,1]^3$, turning perspective rays into parallel lines along $z$.</li>
+              <li><strong>Hyperbolic Pseudodepth</strong>: Choosing the third row $(0, 0, a, b)$ with $z' = \frac{az+b}{-z}$ mapping $-n \mapsto -1$ and $-f \mapsto +1$ yields $a = -\frac{f+n}{f-n},\; b = -\frac{2fn}{f-n}$ (Eq 6.2). Crucially, $z'$ is <strong>monotonic</strong> (preserves Z-Buffer ordering, with a sign reflection from negative $z$ to positive $z'$), but <strong>non-linear (hyperbolic)</strong>: depth precision concentrates tightly near the near plane and degrades severely near the far plane, causing <strong>Z-Fighting</strong>.</li>
+              <li><strong>Why Near &amp; Far Planes?</strong> (1) <strong>Far plane $f$</strong> bounds depth within finite floating-point Z-Buffer precision; (2) <strong>Near plane $n > 0$</strong> clips triangles straddling $z=0$ (vertices both in front and behind the eye), where division by $z$ blows up and flips sign.</li>
+              <li><strong>Orthographic Projection ($\mathbf{P}_{\text{ortho}}$)</strong>: Pure scale + translation with bottom row $(0,0,0,1)$ ($w$ stays $1$, no foreshortening); preserves true dimensions and parallelism for CAD/engineering drawings.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> The perspective matrix, as per the 4th row, $(0,0,-1,0)$ sets $w=-z$ to implement perspective division, and the 3rd row calculates a monotonic but hyperbolic nonlinear pseudo-depth $z'\in[-1,1]$ (higher precision is concentrated near the near plane, while Z-Fighting is used for the far plane); the bottom row of the orthogonal matrix is $(0,0,0,1)$, maintaining the correct scale.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Forward Link</span>
+            <span> A general asymmetric matrix (with $[l, r, b, t]$) will be directly useful in Ch 14 VR <strong>Off-Axis Stereo Projection</strong>. </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-6-2">
+          <div class="eq-top">
+            <span class="eq-id">Eq 6.2 · General Perspective Matrix $\mathbf{P}$ &amp; Hyperbolic Pseudodepth $z'$</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← Similar Triangles + w = −z</span>
+              <span class="eq-flow-tag">→ Feeds Ch 07 Z-Buffer &amp; Ch 14 Off-Axis VR</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$\mathbf{P} = \begin{bmatrix} \frac{2n}{r-l} & 0 & \frac{r+l}{r-l} & 0 \\ 0 & \frac{2n}{t-b} & \frac{t+b}{t-b} & 0 \\ 0 & 0 & -\frac{f+n}{f-n} & -\frac{2fn}{f-n} \\ 0 & 0 & -1 & 0 \end{bmatrix}, \qquad z' = \frac{az+b}{-z} = \frac{f+n}{f-n} + \frac{2fn}{(f-n)\,z}$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">Rows 1–2</span><span class="eq-term-desc">Scale by $2n/(r-l), 2n/(t-b)$ and shear off-center frustum by $(r+l)/(r-l), (t+b)/(t-b)$ (for symmetric frustum with vertical FOV $\alpha$ and aspect $\rho$, diagonal simplifies to $\cot(\alpha/2)/\rho$ and $\cot(\alpha/2)$).</span>
+              <span class="eq-term-sym">Row 3 (a, b)</span><span class="eq-term-desc">$a = -\frac{f+n}{f-n},\; b = -\frac{2fn}{f-n}$ solves $z'(-n) = -1$ and $z'(-f) = +1$; hyperbolic $1/z$ term causes non-linear precision.</span>
+              <span class="eq-term-sym">Row 4 (0,0,−1,0)</span><span class="eq-term-desc">Copies $-z$ into $w_c$, triggering perspective foreshortening upon GPU division by $w_c$.</span>
+            </div>
+          </div>
+        </div>
+
+        <details class="detail-accordion">
+          <summary>Zoom 2 · Orthographic Projection Matrix $\mathbf{P}_{\text{ortho}}$ &amp; Exact Pseudodepth Derivation</summary>
+          <div class="accordion-body">
+            <p><strong>Orthographic Projection Matrix</strong> (Mapping $[l,r]\times[b,t]\times[-f,-n] \to [-1,1]^3$, $w$ always equals 1):</p>
+            $$\mathbf{P}_{\text{ortho}} = \begin{bmatrix} \frac{2}{r-l} & 0 & 0 & -\frac{r+l}{r-l} \\ 0 & \frac{2}{t-b} & 0 & -\frac{t+b}{t-b} \\ 0 & 0 & -\frac{2}{f-n} & -\frac{f+n}{f-n} \\ 0 & 0 & 0 & 1 \end{bmatrix}$$
+            <p><strong> Pseudodepth extrapolates two lines of equation </strong>: subtract $z = -n \implies \frac{-an+b}{n} = -1 \implies -an+b=-n$ and $z=-f \implies \frac{-af+b}{f}=1 \implies -af+b=f$ $a(n-f)=f+n \implies a = -\frac{f+n}{f-n}$ $b = -\frac{2fn}{f-n}$.</p>
+          </div>
+        </details>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Interactive Lab 6-1 · Why Near Plane Distance Governs Z-Fighting (Hyperbolic $z'$)</div>
+          <div class="bezel-inner">
+            <div id="widget-depth"></div>
+          </div>
+          <figcaption class="bezel-caption">
+            Contrast Click <code>Bad Near (n=0.1, f=300)</code> compared to <code>Tight Frustum (n=2, f=100)</code>: Put <code>n</code> Let's set it up <code>0.1</code> when,<strong>Only the first 0.1% of the world is 50% less precise in the Z-Buffer</strong>Z-Fighting!
+          </figcaption>
+        </figure>
+
+        <h3 id="sec-6-3" data-toc-label="6.3 Clipping, MVP & GLSL Syntax">6.3 Clip-Space Clipping, MV vs. MVP &amp; GLSL Vertex Shader</h3>
+
+        <div class="concept-card" id="def-6-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 6.3</span>
+              <span class="concept-name">Clip-Space Bounds, MV vs. MVP &amp; GLSL Essentials</span>
+              <span class="concept-en"> Decision-making in clipping space, why retain the MV matrix, and the core of GLSL syntax </span>
+            </div>
+            <span class="concept-source">Ch 06 §6.6–6.9 · Slides 27–41</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              The GPU deliberately places <strong>Clipping</strong> before Perspective Divide <strong> and </strong>, because determining whether a point is within the view cone in Clip Space requires only 6 comparison operations without division ($-w \le x,y,z \le w$). Additionally, $w \le 0$, which represents a dangerous point behind the camera, is eliminated. Moreover, Three.js deliberately separates <code>modelViewMatrix</code> ($\mathbf{MV}$) and <code>projectionMatrix</code> ($\mathbf{P}$), because lighting (Ch 08), fog effects, and spatial deformation are naturally calculated in Eye Space (not flattened by perspective).
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Homogeneous Clipping</strong>: Performed in Clip Space <em>before</em> dividing by $w$; a point $(x,y,z,w)$ with $w>0$ lies inside the Canonical View Volume iff $-w \le x \le w$, $-w \le y \le w$, and $-w \le z \le w$. Surviving vertices divide by $w$ → <strong>NDC</strong> $[-1,1]^3$ → <strong>Viewport Transform</strong>.</li>
+              <li><strong>GLSL Storage Qualifiers (Ch 06 §6.9 &amp; Slides 32–41, IN SCOPE)</strong>:
+                <code>attribute</code> = per-vertex input from application (e.g., <code>position</code>, <code>normal</code>, <code>uv</code>);
+                <code>uniform</code> = draw-call constant shared across all vertices/fragments (e.g., <code>time</code>, matrices);
+                <code>varying</code> = Vertex Shader output interpolated by the Rasterizer into Fragment Shader input.</li>
+              <li><strong>GLSL Core Types, Swizzling &amp; Built-ins (Slides 37–41)</strong>: Scalars (<code>float, int, bool</code>), Vectors (<code>vec2/3/4</code>), Matrices (<code>mat2/3/4</code>), Samplers (<code>sampler1D/2D/3D/Cube</code>); component access via <code>[]</code>, <code>xyzw</code>, <code>rgba</code>, or <code>strq</code> with <strong>Swizzling</strong> (e.g., <code>a.xy = b.yx</code>); mandatory outputs <code>gl_Position</code> (VS) and <code>gl_FragColor</code> (FS), plus inputs <code>gl_FragCoord</code> and <code>gl_FragDepth</code>.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong>  Do $-w \le x,y,z \le w$ cropping before $w$; bear in mind the three quarifiers <code>attribute</code> (top-to-top), <code>uniform</code> (global constant), <code>varying</code> (plug-in) and the GLSL type, Swizzling and built-in variables referred to by PPT Slides 35-41.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Vertex Deformation Note</span>
+            <span> Vertex Shader can only move the pre-existing vertex - to produce wave-forming of cubes, the grid must be broken down (e.g. 20x20x20 segments), otherwise the eight vertebrates can only be a square hexadecahedron. </span>
+          </div>
+        </div>
+
+        <div class="bridge-box">
+          <strong>Bridge → Ch 07：</strong> The Geometry Stage accurately places the vertices of all visible triangles onto 2D screen coordinates. Next, <strong>Rasterization Stage</strong> must perform four delicate tasks: first, discard the background triangles, then divide the triangles into fragments using strict rules, perform perspective correction and interpolation, and finally maximize speed and edge quality through Early-Z / Hi-Z / MSAA techniques.
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 07
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-07">
+          <div class="chapter-kicker">
+            <span>Chapter 07 · Rasterization Stage</span>
+            <span>PDF 1–11 · Slides 1–29</span>
+          </div>
+          <h2 id="h-ch07" data-toc-label="Ch 07 · Rasterization Stage">Ch 07 · Rasterization: Culling, Top-Left Rule, Early-Z &amp; MSAA</h2>
+          <p class="chapter-thesis">
+            The cheapest Fragment is the Fragment that is not generated at all. This chapter breaks down the entire workflow of the GPU rasterizer: <strong>Back-Face Culling</strong>, <strong>Top-Left Rule</strong>, <strong>Perspective-Correct Interpolation</strong>, depth buffer acceleration (<strong>Early-Z / Hi-Z / Z-Prepass / Deferred</strong>) and <strong>Antialiasing (SSAA / Quincunx / MSAA)</strong>.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Screen-space triangles with per-vertex <code>varying</code> attributes</div>
+            <div class="io-cell"><strong>Core Question</strong> Which side of the shared edge belongs to which part? How to skip occluded pixels in advance? How to achieve low-cost anti-aliasing?</div>
+            <div class="io-cell"><strong>Output</strong>Tested Fragments with perspective-correct interpolated attributes</div>
+          </div>
+        </section>
+
+        <h3 id="sec-7-1" data-toc-label="7.1 Back-Face Culling & Top-Left Rule">7.1 Back-Face Culling, Top-Left Rule &amp; Sliver Triangles</h3>
+
+        <p>
+          For a closed object (such as a sphere), approximately half of the triangles are facing away from the camera at any given time and will inevitably be blocked by the front sides. <strong>Back-Face Culling</strong> These can be discarded directly before rasterization, eliminating half of the coverage testing and rendering overhead. For the remaining front-facing triangles, the core challenge of the Coverage Test lies in determining <strong> which triangle should be attributed to a pixel whose center lies exactly on the edge shared by two triangles. </strong>
+        </p>
+
+        <div class="concept-card" id="def-7-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 7.1</span>
+              <span class="concept-name">Back-Face Culling &amp; The Top-Left Rule</span>
+              <span class="concept-en"> back-face pulling and sharing top left rules </span>
+            </div>
+            <span class="concept-source">Ch 07 §7.1–7.2 · Slides 4–12</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              <strong>Back-Face Culling</strong>: Under the 2D coordinates of the screen, the front of the original CCW will be turned to CW, GPU, and 2D will be marked and thrown in two seconds (open curvatures like a single layer of plane/ fabric will be closed, e. g. <code>DoubleSide</code>; no point and no line will ever be cut).<br>
+              <strong>Top-Left Rule</strong>: If the pixel on the side of the two triangles shared, none of them will draw a penetrating crack, and both will create a bright line in a semi-transparent mixture and waste double-calculation. So the hardware sets the rules of mutual reticence: if the edge is the right triangle of the right-hand triangle, it must be Left Edge, which allows only <strong>Top Edge</strong> to claim the border with <strong>Left Edge</strong> pixel, perfect to "do not repeat".
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Back-Face Culling</strong>: Discards back-facing triangles prior to fragment generation (saving ~50% work on closed meshes). Equivalent tests: (1) 3D dot product of face normal with view direction; (2) GPU standard: sign of 2D projected signed triangle area (CCW = front, CW = back). Points and lines are always rasterized.</li>
+              <li><strong>Top-Left Rule</strong>: Emit a fragment if the pixel center lies strictly inside the triangle, OR lies exactly on a <strong>Top Edge</strong> (horizontal edge above the other edges; in CCW, $x$ decreases) or a <strong>Left Edge</strong> (non-horizontal edge with triangle interior to its right; in CCW, goes downward). Guarantees every shared-edge pixel is claimed by <em>exactly one</em> triangle.</li>
+              <li><strong>Sliver Triangles</strong>: Long, screen-space-thin triangles narrower than a pixel can slip between pixel centers (vanishing or breaking into dots) and cause severe <strong>temporal shimmering</strong> during motion.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> Backface culling removes approximately half of the faces due to the 2D projection ordering; the Top-Left Rule uses mutually exclusive Top/Left edges to eliminate shared edge seams and redundant rendering; narrow Slivers and triangles can cause motion blur.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Exam Insight</span>
+            <span> The number of pixels emitted by isolated small triangles under the Top-Left Rule may appear asymmetric, but this is not a bug—this rule is designed for continuous grids (shared edges are complementary). </span>
+          </div>
+        </div>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Interactive Lab 7-1 · Shared-Edge Cracks, Double-Draw, Top-Left Rule &amp; Slivers</div>
+          <div class="bezel-inner">
+            <div id="widget-topleft"></div>
+          </div>
+          <figcaption class="bezel-caption">
+            Switch four modes in turn: cross-check the exact attributions of <code>Strict (&lt;)</code> cracks <code>0×</code>, <code>Inclusive (≤)</code> double drawings <code>2×</code>, <code>Top-Left Rule</code>, and <code>Sliver Triangle</code> the number of pixel in a moving life.
+          </figcaption>
+        </figure>
+
+        <h3 id="sec-7-2" data-toc-label="7.2 Perspective-Correct Interpolation">7.2 Perspective-Correct Attribute Interpolation</h3>
+
+        <div class="concept-card" id="def-7-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 7.3</span>
+              <span class="concept-name">Perspective-Correct Attribute Interpolation</span>
+              <span class="concept-en"> Perspective correction attribute interpolation </span>
+            </div>
+            <span class="concept-source">Ch 07 §7.3 · Slides 13–14</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              As the cursor moves forward 1 pixel on the screen, the actual 3D distance it crosses across the distant floor is not uniform (the farther away, the greater the cross). If the rasterizer performs ordinary linear interpolation on the texture coordinates $(u,v)$ in the 2D screen space, the checkerboard floor will become skewed and distorted! The hardware's automatic solution is: although the attribute $a$ is not linear in the screen space, <strong> and $a/w$ and $1/w$ are strictly linear in the screen space </strong> — first perform linear interpolation on these two items, and then perform a division operation $(a/w) \div (1/w)$ on each pixel, which can restore perfect perspective!
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              The rasterizer automatically interpolates every floating-point <code>varying</code> output of the vertex shader across the triangle (contract: fragment shader inputs must be a subset of vertex shader outputs), as well as fragment pseudodepth. Because equal screen-space steps do not map to equal 3D surface steps under perspective projection, hardware performs <strong>Perspective-Correct Interpolation</strong> by linearly interpolating $a/w$ and $1/w$ in screen space and dividing at each fragment: $a = (a/w)_{\text{interp}} / (1/w)_{\text{interp}}$.
+            </p>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong>  Vertex Shader output structure must contain all input of Fragment Shader (the <code>varying</code> contract); hardware automatically decomposes $a/w$ with $1/w$ linear plug-in values, removes perceiving texture distortion, and inserts the Fragment Deep with the same set of mechanisms.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Data Type Caveat</span>
+            <span> <code>varying</code> Variables should be represented as floating-point numbers (continuous quantities); integer or Boolean interpolation has no geometric meaning. </span>
+          </div>
+        </div>
+
+        <h3 id="sec-7-3" data-toc-label="7.3 Early-Z, Hi-Z & Z-Prepass">7.3 Depth-Buffer Optimizations: Early-Z, Hi-Z, Front-to-Back &amp; Z-Prepass</h3>
+
+        <p>
+          <a class="xref-pill" href="pillar-1-foundations.html#def-2-1">↗ Z-Buffer</a> Although it is ensured that any rendering order is <strong> correct </strong>, if the distant background is drawn first and then the nearby walls, all occluded pixels will experience expensive Fragment Shaders (Overdraw). Modern GPUs use a four-layer progressive optimization to eliminate Overdraw.
+        </p>
+
+        <div class="concept-card" id="def-7-4">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 7.4</span>
+              <span class="concept-name">Early-Z, Hierarchical-Z (Hi-Z), Draw Order &amp; Z-Prepass</span>
+              <span class="concept-en"> Pre-depth testing, layered depth, and reverse rendering order </span>
+            </div>
+            <span class="concept-source">Ch 07 §7.4 · Slides 15–20</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              <strong>Early-Z</strong>: Move Z-Test to Fragment Shader since no depth test is destined to be thrown away <strong>Previously</strong>！
+              <strong>Hi-Z</strong>: More harshly, press the pixel block to build a rough particle scale, with each piece only remembering the current maximum depth $\max z$ -- as long as the new triangle "recent depth $\min z$" in this block is further away than $\max z$, the whole block is cut to death, even by pixel reading the Z-Buffer bandwidth!
+              <strong> Draw Order Inverted </strong>: Opaque objects are best to maximize the power of Earthly-Z / Hi-Z <strong> from close-to-back </strong> -- contrary to painter algorithms!
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Early-Z Culling</strong>: Performs the depth test immediately after rasterization, rejecting occluded fragments <em>before</em> executing the fragment shader. <strong>Critical Caveat</strong>: If a fragment shader modifies <code>gl_FragDepth</code>, Early-Z (and Hi-Z) must be <strong>disabled</strong>, causing severe slowdown.</li>
+              <li><strong>Hierarchical-Z (Hi-Z)</strong>: Maintains a coarse Z-buffer storing the <strong>maximum depth</strong> over each pixel block. If an incoming triangle’s minimum depth in that block exceeds the block’s stored maximum ($\min_{\text{tri}} > \max_{\text{block}}$), the entire block is rejected in one test, saving memory bandwidth.</li>
+              <li><strong>Front-to-Back Draw Order</strong>: Opposite of Painter’s Algorithm—drawing near large occluders first populates Z-Buffer early so distant geometry fails Early-Z/Hi-Z (transparent surfaces remain the exception: drawn last, back-to-front).</li>
+              <li><strong>Early-Z Pass (Z-Prepass)</strong>: Pass 1 renders geometry depth-only (no color/shader); Pass 2 renders with full shader and depth test set to <code>EQUAL</code>, guaranteeing exact once-per-visible-pixel shading at the cost of a second geometry pass. (Deferred Shading eliminates the 2nd geometry pass; see <a class="xref-pill" href="#def-10-3">↗ Def 10.3</a>.)</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong>  Early-Z pre-empting occult mass, Hi-Z rejecting a block at maximum depth (note: FS rewrite <code>gl_FragDepth</code> will invalidate both at the same time); non-transparent objects should be drawn by Front-to-Back; Z-Prepass will exchange two geometrys for zero Overdraw.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Exam Favorite</span>
+            <span> High-frequency Q&amp;A: ① Why does modifying <code>gl_FragDepth</code> cause a sharp drop in frame rate? ② Is it still a block within Hi-Z <strong>max</strong>, or is it a min depth? What are the criteria for judgment? (Storage <strong>max</strong>, when the new pixel block $\min > \text{block max}$ is detected, the entire block is safely removed!) </span>
+          </div>
+        </div>
+
+        <h3 id="sec-7-4" data-toc-label="7.4 Antialiasing: SSAA, Quincunx & MSAA">7.4 Antialiasing: Samples vs. Taps, FSAA Patterns &amp; MSAA</h3>
+
+        <p>
+          Each pixel only 1 point (non-0, i. e. 1) inevitably leaves the slashing edges open (<strong>Aliasing</strong>). The core idea for solving the slash is <strong> multi-sampling weighted average </strong> per pixel, but multiple full-resolution shadowing is too expensive — and it triggers a fine sample with <strong>MSAA</strong>.
+        </p>
+
+        <div class="concept-card" id="def-7-5">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 7.5</span>
+              <span class="concept-name">Samples vs. Taps, Supersampling (FSAA) &amp; Multisample Antialiasing (MSAA)</span>
+              <span class="concept-en"> Supersampling, sampling patterns and multisampling antialiasing </span>
+            </div>
+            <span class="concept-source">Ch 07 §7.5 · Slides 21–29</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Within the <strong> triangle </strong>, the colors of the 4 sub-sampling points in a single pixel are almost identical. Running the Fragment Shader 4 times (Supersampling) is purely a waste! Jagged edges actually occur only at the edges of the <strong> triangles </strong>. <strong>MSAA</strong> separates "overlay/depth testing" and "shading": The overlay and depth are still calculated with a high-resolution sub-sampling of 4× or 9×. The number of copies per triangle is determined by this factor, but the shader <strong> runs the shading process only once per pixel per triangle </strong> (at the centroid of the overlay sub-sampling). Finally, the results are weighted and mixed based on the overlay ratio!
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Sample vs. Tap</strong>: A <strong>Sample</strong> is a location where the scene is evaluated (costs shading); a <strong>Tap</strong> is a sample value read to filter a pixel’s final color (costs only filtering arithmetic; samples on pixel boundaries can be shared with neighbors so taps can exceed samples).</li>
+              <li><strong>FSAA / Supersampling &amp; Patterns</strong>: Shades every subpixel (2×2 = 4× shading cost). Because human vision is most sensitive to near-horizontal/vertical aliasing, rotated and shared patterns outperform regular grids: <strong>RGSS</strong> (Rotated Grid, 4 samples / 4 taps), <strong>FLIPQUAD</strong> (2 samples / 4 taps), and <strong>Quincunx</strong> (2 samples per pixel—center + shared corner—yielding 5 taps).</li>
+              <li><strong>MSAA (Multisample Antialiasing)</strong>: Decouples coverage/depth from shading—evaluates coverage &amp; depth at high subpixel resolution, but runs the fragment shader <strong>once per triangle per pixel</strong> at the centroid of covered subsamples, then averages colors weighted by covered sample counts. <strong>Trade-off</strong>: Same memory cost as supersampling, near single-sample shading cost in triangle interiors, but <strong>only antialiases geometric edges</strong> (does NOT fix interior texture or analytic shader aliasing).</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong> A sample costs a shading evaluation, while a tap is a read used in filtering. Quincunx reuses corner samples to achieve 2 samples and 5 taps. MSAA keeps high-resolution coverage and depth tests but shades once per triangle per pixel. Compared with SSAA at the same sample count, it saves shading work while keeping the multisample storage cost and addressing aliasing at geometry edges.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Worked Example &amp; Extensions</span>
+            <span>In the §7.5.3 example, red, blue, and gray triangles cover 4, 3, and 2 of 9 subsamples. SSAA runs the fragment shader 9 times. MSAA runs it 3 times and combines the colors in a 4:3:2 ratio. <strong>TAA (Temporal AA)</strong> jitters sampling across frames and reuses history, which can cause ghosting in motion. Modern programmable rasterization lets fragment shaders query subsample locations and write coverage masks.</span>
+          </div>
+        </div>
+
+        <div class="bridge-box">
+          <strong>Bridge → Ch 08：</strong> Rusterizer has handed over the clean Fragment through depth test and its trans-literate correction values, Normal, Position. Now enter <strong>Pixel Stage</strong>: <em> How do you calculate the brightness and high light for each Fragment in a local light formula? </em>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 08
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-08">
+          <div class="chapter-kicker">
+            <span>Chapter 08 · Pixel Stage</span>
+            <span>PDF 1–13 · Slides 1–45</span>
+          </div>
+          <h2 id="h-ch08" data-toc-label="Ch 08 · Pixel Stage (Phong)">Ch 08 · Pixel Stage: Shading Frequencies &amp; Phong Illumination</h2>
+          <p class="chapter-thesis">
+            Real-time rendering cannot simulate billions of photons bouncing repeatedly across the entire scene. Therefore, <strong>Local Illumination</strong> is adopted, which relies solely on local surfaces, light sources, and viewpoints. This chapter strictly distinguishes between "where to shade" ( <strong>Flat / Gouraud / Phong Shading</strong> ) and "how to calculate lighting" ( <strong>Phong Illumination Model</strong> ), and analyzes its implementation in GLSL.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Fragment’s interpolated Eye-Space Position, Normal, Lights &amp; Material</div>
+            <div class="io-cell"><strong>Core Question</strong> Why can Gouraud shading miss specular highlights? Which physical quantities determine the four terms of the Phong illumination model?</div>
+            <div class="io-cell"><strong>Output</strong>Shaded per-fragment RGBA color (<code>gl_FragColor</code>)</div>
+          </div>
+        </section>
+
+        <h3 id="sec-8-1" data-toc-label="8.1 Flat, Gouraud & Phong Shading">8.1 Where to Shade: Flat vs. Gouraud vs. Phong Shading</h3>
+
+        <div class="concept-card" id="def-8-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 8.1</span>
+              <span class="concept-name">Flat, Gouraud &amp; Phong Shading (vs. Phong Illumination Model)</span>
+              <span class="concept-en"> Comparison of three shading frequencies (It is necessary to distinguish between Shading and Model) </span>
+            </div>
+            <span class="concept-source">Ch 08 §8.1 · Slides 4–7</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              The grid originally only has the normal of each triangular face, but the normals of neighboring faces that share the same vertex can be estimated by a weighted average based on area or angle. This is represented by <strong>Vertex Normal</strong>. There are three options: <strong>Flat</strong> calculates the color once per triangle (full-screen hard edges); <strong>Gouraud</strong> calculates the color in the Vertex Shader and then allows the rasterizer to interpolate it—this is cheap and smooth, but if a small highlight falls exactly in the middle of a thick triangle, and all three vertices are in the dark, the interpolated result will be completely black, and the highlight will disappear or flicker with rotation! <strong>Phong Shading</strong> switches to interpolating normals, and calculates the lighting pixel by pixel in the Fragment Shader, completely solving the problem of missing highlights.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Flat Shading</strong>: Evaluates illumination once per triangle; produces visible planar facets.</li>
+              <li><strong>Gouraud Shading</strong>: Evaluates illumination at each <strong>vertex</strong> (using vertex normals) and linearly interpolates the resulting <em>color</em> across the triangle. Fast, but misses or pulses interior specular highlights on coarse meshes.</li>
+              <li><strong>Phong Shading</strong>: Passes vertex normals as <code>varying</code>, interpolates the <em>normal</em> across the triangle, <strong>renormalizes</strong> it per pixel (interpolating unit vectors shortens them!), and evaluates illumination per fragment.</li>
+              <li><strong>Terminology Distinction</strong>: <strong>Phong Shading</strong> is <em>where</em> illumination is evaluated (per-pixel with interpolated normals); the <strong>Phong Illumination Model</strong> is the <em>formula</em> computing color (which can be evaluated under either Gouraud or Phong shading).</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong>  Plat colour by face, Gouraud vertex by vertex, Phong pixel pixel pixel by pixel pixel re-calculation <code>normalize</code>; bear in mind Phong Shading  ⁇  Phong Illumination Model.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Exam Check</span>
+            <span> Why does Phong Shading have to be in Fragment Shader <code>normalize(vNormal)</code>? Because two unit vectors after linear interpolation values have a strict intermediate length of less than 1! </span>
+          </div>
+        </div>
+
+        <h3 id="sec-8-2" data-toc-label="8.2 Lights & Phong Illumination Model">8.2 Light Sources &amp; The Complete Phong Illumination Model</h3>
+
+        <p>
+          <strong>Global Illumination</strong> (Ray Tracing / Path Trading / Radiosity) tracks multiple bounces of the whole scene, while <strong>Local Illumination</strong> looks only at current surface points, light sources and vision points. All light sources are abstractly integrated interfaces (directive $\mathbf{L}$, colour strength $I_l$ and optional decay $f_{\text{att}}$:
+          <strong>Directional Light</strong> Located at infinity, where light rays are parallel, $\mathbf{L}$ constant, and <strong> there is no distance attenuation </strong> (such as the sun);
+          <strong>Point Light</strong> located at finite points $\mathbf{p}_{\text{light}}$, $\mathbf{L} = \frac{\mathbf{p}_{\text{light}}-\mathbf{p}}{\|\mathbf{p}_{\text{light}}-\mathbf{p}\|}$, with distance decay $f_{\text{att}}(d) = \frac{1}{a + bd + cd^2}$;
+          <strong>Spot Light</strong> refers to the addition of cone direction, Cutoff Angle, and angular decay on top of Point Light.
+          <strong>Extended / Area Light</strong> (e.g. lamps/soft case) Generates a soft shadow of <strong> Umbra </strong> and <strong> Penumbra </strong>, OpenGL/Direct3D unincorporated (Ch13 again approximation).
+        </p>
+
+        <div class="concept-card" id="def-8-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 8.3</span>
+              <span class="concept-name">The Phong Illumination Model (Four Components)</span>
+              <span class="concept-en"> Self-illumination + Ambient Light + Diffuse Reflection + Specular Highlight </span>
+            </div>
+            <span class="concept-source">Ch 08 §8.4–8.7 · Slides 17–45</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Layered building block understanding of four items:<strong>Emission</strong> It is a green LED indicator light with built-in power supply, which remains on even when all lights are turned off;<strong>Ambient</strong> It is the most rough constant approximation for the indirect illumination that spreads all over the room in a ballistic manner, to avoid having shadows that are completely dark.<strong>Diffuse</strong> Like a Lambertian surface, light is dispersed evenly in all directions.<strong>Independent of the viewing direction $\mathbf{V}$</strong>angle of incidence $\cos\theta = \mathbf{N}\cdot\mathbf{L}$；<strong>Specular</strong> Focused light reflection direction like polishing a table $\mathbf{R}$ Sprung, only eyes $\mathbf{V}$ Approach closely $\mathbf{R}$ Only when the high lights are visible (Highlights of plastics and other dielectrics appear as light source colors, except for metals).
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              Summing emission, constant ambient, and per-light Lambertian diffuse and glossy specular reflections yields Eq 8.1, using the mirror reflection vector $\mathbf{R} = 2(\mathbf{N}\cdot\mathbf{L})\mathbf{N} - \mathbf{L}$ (Eq 8.2). Clamping $(x)_+ = \max(0, x)$ prevents back-facing lights from subtracting brightness.
+              <strong>Type Classification</strong>: $k_e, k_a, k_d, k_s, I_a, I_l$ are <strong>RGB triples</strong> (component-wise product); $\mathbf{N}, \mathbf{L}, \mathbf{R}, \mathbf{V}$ are <strong>unit spatial vectors</strong>; dot products, $f_{\text{att}}$, and shininess $n_s$ are <strong>scalars</strong>.
+            </p>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> The Phong model divides local lighting into self-illumination, constant ambient light, and the sum of diffuse reflection from each light source and specular highlights; it is essential to distinguish between RGB triplets, unit spatial vectors, and scalar variables, as well as $(x)_+ = \max(0,x)$ truncation.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Parameter &amp; GLSL Rules</span>
+            <span> Reference experience: $n_s \in [0, 100]$ (5-15 wide plastics high, 60+ tight to polish high light), $k_a \approx 0.1$ (too big picture ash), recommendation $k_a+k_d+k_s \lesssim 1$. GLSL (Eye Space) point: Eyes at origin <code>V = normalize(-vPos)</code>; high light protection against back light leakage shall be used <code>if (lamb &gt; 0.0)</code>; <code>reflect(-L, N)</code> <strong> shall be passed <code>-L</code> </strong>! </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-8-1">
+          <div class="eq-top">
+            <span class="eq-id">Eq 8.1 &amp; 8.2 · Complete Phong Illumination Model &amp; Reflection Vector</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← Ch 03 Dot Product &amp; Ch 06 Eye Space</span>
+              <span class="eq-flow-tag">→ Feeds Ch 09 Texturing &amp; Ch 13 Shadows</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$I = k_e + k_a I_a + \sum_{l \in \text{lights}} f_{\text{att}}(d_l)\, I_l \Big[\, k_d (\mathbf{N}\cdot\mathbf{L}_l)_+ + k_s (\mathbf{R}_l\cdot\mathbf{V})_+^{n_s} \,\Big], \qquad \mathbf{R}_l = 2(\mathbf{N}\cdot\mathbf{L}_l)\mathbf{N} - \mathbf{L}_l$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">kₑ, kₐ Iₐ</span><span class="eq-term-desc">Self-emission + scene-wide constant ambient approximation of indirect light (outside light loop).</span>
+              <span class="eq-term-sym">f_att(d)</span><span class="eq-term-desc">Distance attenuation $1/(a + bd + cd^2)$ for point/spot lights ($1$ for directional lights).</span>
+              <span class="eq-term-sym">(N · Lₗ)₊</span><span class="eq-term-desc">Lambert’s cosine law clamped at $0$; depends on surface &amp; light direction, independent of $\mathbf{V}$.</span>
+              <span class="eq-term-sym">(Rₗ · V)₊^nₛ</span><span class="eq-term-desc">Glossy specular falloff around mirror direction $\mathbf{R}_l$; larger shininess $n_s$ shrinks and sharpens highlight.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="editorial-table">
+            <thead>
+              <tr><th>Dependency (Ch 08 §8.7 Exam Table)</th><th>Emission (0th)</th><th>Ambient (1st)</th><th>Diffuse (2nd)</th><th>Specular (3rd)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Surface property ($k_e, k_a, k_d, k_s, n_s$)</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>Light intensity ($I_a, I_l$)</td><td>No</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>Light direction ($\mathbf{L}$)</td><td>No</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>Viewing direction ($\mathbf{V}$)</td><td>No</td><td>No</td><td>No</td><td><strong>Yes</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Interactive Lab 8-1 · Phong Illumination Vectors, Specular Lobe &amp; Back-Light Guard</div>
+          <div class="bezel-inner">
+            <div id="widget-phong"></div>
+          </div>
+          <figcaption class="bezel-caption">
+            Try to fix <code>Light θ_L</code>, drag <code>View θ_V</code>: Diffuse stripes don't move, Specular only explodes when <code>V</code> approaches the Blue Fragmented Line <code>R</code>; dot <code>Light Behind (N·L &lt; 0)</code> verify <code>lamb &gt; 0</code> cut-off protection!
+          </figcaption>
+        </figure>
+
+        <div class="bridge-box">
+          <strong>Bridge → Ch 09：</strong> Phong model allows objects to be 3-faced, but the whole model still looks like monochrome plastics - without bricks, wooden stripes or dragon scales. Ch 09 introduces <strong>Texturing</strong> and solves the most classic graphic sampling problem: <em> How do you prevent the image from flashing and overwilding when a screen covers hundreds of texel? </em>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 09
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-09">
+          <div class="chapter-kicker">
+            <span>Chapter 09 · Texture Sampling and Filtering</span>
+            <span>PDF 1–13 · Slides 1–36</span>
+          </div>
+          <h2 id="h-ch09" data-toc-label="Ch 09 · Texture Filtering">Ch 09 · Texture Sampling, Mipmapping, Anisotropic &amp; Non-Color Maps</h2>
+          <p class="chapter-thesis">
+            Texture mapping essentially involves hardware-accelerated 2D/cubic lookup tables. The key challenge lies in how to project a screen pixel into the texture space, which often results in a quadrilateral area with stretching. How to use <strong>2×2 Pixel Quad</strong> derivatives, <strong>Mipmapping</strong>, and <strong>Anisotropic Filtering</strong> to approximate the mean value of the area, and how to store textures using normal, normal vector, and displacement information.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Interpolated $(u,v)$ coordinates &amp; Texture image / Cube map</div>
+            <div class="io-cell"><strong>Core Question</strong> How do you filter the zoom in and down? Why can't you sample the texture in the branch?</div>
+            <div class="io-cell"><strong>Output</strong>Filtered alias-free texel color, reflected environment, or normal</div>
+          </div>
+        </section>
+
+        <h3 id="sec-9-1" data-toc-label="9.1 UV, Corresponder & Dual Grid">9.1 Mapping Setup: Projector, UV, Corresponder &amp; Dual Grid</h3>
+
+        <div class="concept-card" id="def-9-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 9.1</span>
+              <span class="concept-name">Projector / Corresponder Functions &amp; Texel Dual Grid</span>
+              <span class="concept-en"> Texture Coordinate Mapping, Out-of-Bounds Rules, and Deductive Meshes </span>
+            </div>
+            <span class="concept-source">Ch 09 §9.1 · Slides 3–7</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Paste 2D pictures to the 3D model: Simple objects can interpret <strong>Projector Function</strong> (Planar / Cylindrical / Spherical), while complex models are stored at each vertex <strong>UV Coordinates</strong> $(u,v)$ (how low malformations are generated UVs is Ch 16 Mesh Parameration!). If $(u,v)$ exceeds $[0,1)$ (e.g. brick wall lay five times), the behaviour is determined by <strong>Corresponder Function</strong>. <strong>Dual Grid</strong> Place the $k$ Teexel centre at $\frac{2k+1}{2n}$ instead of border $0$, so that the centre of 2 fine texel is caught by a thick texel centre, perfect for the Mipmap pyramid and no change in the UV!
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Projector vs. Explicit UV</strong>: Analytic projectors (Planar, Cylindrical, Spherical) map 3D positions to 2D without per-vertex storage but smear oblique faces or create partition seams; explicit per-vertex <strong>Texture Coordinates $(u,v)$</strong> are interpolated across triangles via <code>varying</code>.</li>
+              <li><strong>Four Corresponder Functions</strong> (set per axis, e.g., <code>wrapS</code>, <code>wrapT</code>): <strong>Wrap (Repeat)</strong> discards integer part for tiling; <strong>Mirror</strong> reflects alternate tiles to hide seams; <strong>Clamp</strong> pins out-of-range values to edge texels; <strong>Border</strong> returns a constant color (great for debugging invalid UVs with saturated red!).</li>
+              <li><strong>Dual Grid Convention</strong>: Over $[0,1]$, an $n$-texel axis places texel centers at $\frac{1}{2n}, \frac{3}{2n}, \dots, \frac{2n-1}{2n}$ (offset by half a texel), making 2×2 mipmap averaging exact and resolution-independent.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong> Four addressing modes handle out-of-range UV coordinates: wrap, mirror, clamp, and border. A half-texel offset on the dual grid keeps successive mipmap levels aligned independently of texture resolution.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Cross-Link</span>
+            <span> The mechanism for generating $(u,v)$ coordinates for complex three-dimensional meshes is detailed in Pillar IV, Chapter 16, <strong>Mesh Parameterization</strong>. </span>
+          </div>
+        </div>
+
+        <h3 id="sec-9-2" data-toc-label="9.2 Magnification, Minification & Quads">9.2 Magnification vs. Minification &amp; 2×2 Pixel Quad Derivatives</h3>
+
+        <div class="concept-card" id="def-9-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 9.2</span>
+              <span class="concept-name">Magnification, Minification &amp; 2×2 Quad Partial Derivatives</span>
+              <span class="concept-en"> Magnifying reconstruction, minimizing integration, and the 2×2 pixel block gradient trap </span>
+            </div>
+            <span class="concept-source">Ch 09 §9.2–9.3 · Slides 8–17</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Close-up images (<strong>Magnification</strong>), where 1 texel occupies multiple pixels, lack detailed information and are reconstructed through interpolation. Faraway images (<strong>Minification</strong>), where 1 pixel covers hundreds of texels, contain excessive information, and random sampling at single points can cause severe temporal aliasing. It is necessary to calculate the average of the region! GPUs execute operations in <strong>2×2 Pixel Quad</strong> lockstep, and the screen's derivative is automatically calculated by subtracting the UVs of adjacent pixels, thereby determining the scaling factor $L = \log_2 d$. <strong> is a critical trap, and </strong> - if <code>texture2D</code> is called within the <code>if</code> branch - can lead to errors when some pixels in the same 2x2 quad are processed while others are not. The hardware cannot find neighbors and will calculate the difference, resulting in a compilation error!
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Regime Classification</strong>: Hardware evaluates screen-space texture derivatives $(\partial u/\partial x, \partial v/\partial x)$ and $(\partial u/\partial y, \partial v/\partial y)$ via one-sided finite differences across a lockstep <strong>2×2 Pixel Quad</strong>, reducing to scale $d = \max(\|\partial\mathbf{t}/\partial x\|, \|\partial\mathbf{t}/\partial y\|)$ and LOD index $L = \log_2 d$. $L < 0 \implies$ <strong>Magnification</strong> (reconstruction); $L > 0 \implies$ <strong>Minification</strong> (integration).</li>
+              <li><strong>Three Quad-Derivative Caveats</strong>: (1) <strong>Helper Fragments</strong> wasted along tiny-triangle borders; (2) 1st-order approximation artifacts when 2nd derivative jumps; (3) <strong>Divergent Control Flow Error</strong> (gradient-based texture fetch inside branch fails; fix by hoisting fetch outside branch OR passing an explicit LOD).</li>
+              <li><strong>Magnification Filters</strong>: <strong>Nearest</strong> (blocky; for pixel art/indices), <strong>Bilinear</strong> (weighted average of 4 surrounding texels; free in texture HW, universal default), <strong>Bicubic</strong> (4×4 = 16 manual fetches, smoother), and <strong>Vector-Graphics Textures</strong> (Nehab &amp; Hoppe, resolution-independent curves).</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> 2×2 Quad difference calculation $L=\log_2 d$ Distinguish between zoom-in (&lt; 0, hardware-free Bilinear) and zoom-out (&gt; 0); remember the three major limitations of derivatives, especially the two solutions for divergence errors caused by sampling within branches.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Exam Alert</span>
+            <span> There are two main reasons for the poor performance of small triangles: high vertex density + <strong>2×2 Quad Helper Fragments</strong> excessive pixel rendering! </span>
+          </div>
+        </div>
+
+        <h3 id="sec-9-3" data-toc-label="9.3 Mipmapping & Anisotropic Filtering">9.3 Minification: Mipmapping (+33% Memory) &amp; Anisotropic Filtering</h3>
+
+        <div class="concept-card" id="def-9-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 9.3</span>
+              <span class="concept-name">Mipmapping (Trilinear) &amp; Anisotropic Filtering</span>
+              <span class="concept-en"> Pre-filtering pyramids, linear filtering, and anisotropic filtering </span>
+            </div>
+            <span class="concept-source">Ch 09 §9.4 · Slides 18–22</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              On a real-time average of several hundred texels, it is too slow, <strong>Mipmapping</strong> simply reducing each width of the original map in half into a pyramid (only **1/3 = 33% visible**!) and running on $L = \log_2 d$ directly to the corresponding layer: do a bilinear at two levels adjacent to each other and then press $L$ the small fraction linear integration, which is <strong>Trilinear Filtering</strong>.<br>
+              However, when viewing the runway extending towards the horizon, the projection of pixels on the texture is not a square but a **very flattened ellipse**: the ordinary Mipmap is forced to choose the thickest level along the "long axis" to prevent distortion, resulting in excessive blurring of horizontal details! <strong>Anisotropic Filtering</strong> Instead, choose the "short axis" to select the finest level, and then place multiple probes along the long axis (up to 16×). The weighted average of these probes perfectly restores the clarity at the horizon.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Mipmap Pyramid</strong>: Pre-filtered hierarchy where Level 0 is the full image and each next level averages 2×2 blocks (halving each dimension down to 1×1). Total memory overhead is only <strong>+33%</strong> (Eq 9.1).</li>
+              <li><strong>Nearest Mipmap vs. Trilinear Filtering</strong>: Nearest rounds $L$ (visible level-transition pop); <strong>Trilinear</strong> performs bilinear filtering on both $\lfloor L \rfloor$ and $\lceil L \rceil$ and linearly blends by $\text{frac}(L)$ (3 linear interpolations total).</li>
+              <li><strong>Anisotropic Filtering</strong>: Approximates the gold-standard <strong>EWA (Elliptical Weighted Average)</strong> Gaussian integral over an oblique elliptical footprint by taking multiple isotropic trilinear probes sized to the <strong>minor axis</strong> placed along the <strong>major axis</strong> (e.g., Feline with Gaussian weights $w_i = \exp(-d_i^2/(2\sigma^2))$, up to 16× ratio in HW).</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong>  Mipmap is only 33% increased by the visible conversion of the unbridled average to a 2nd checkout (Trilinear); Anisotropic overcomes the blurry of a square filter and approaches EWA elliptical fractions by selecting short axle layers and taking samples along long axle multiple probes.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Three.js Reminder</span>
+            <span> By default, Three.js uses Trilinear Mipmapping. However, <strong> Anisotropic Filtering is disabled by default and needs to be manually set </strong>. <code>texture.anisotropy = renderer.capabilities.getMaxAnisotropy()</code>. </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-9-1">
+          <div class="eq-top">
+            <span class="eq-id">Eq 9.1 · Mipmap Geometric Series Memory Overhead</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← 2×2 Block Downsampling per Level</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$\text{Total Memory} = 1 + \frac{1}{4} + \frac{1}{16} + \frac{1}{64} + \cdots = \frac{1}{1 - \tfrac{1}{4}} = \frac{4}{3} \approx 1.33\times\text{ Base Texture}$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">1/4 per level</span><span class="eq-term-desc">Halving both width and height cuts area to $1/2 \times 1/2 = 1/4$ at each pyramid level.</span>
+              <span class="eq-term-sym">4/3 (+33%)</span><span class="eq-term-desc">Convergent geometric series proves storing the entire pyramid costs only ~33% extra memory—not even double.</span>
+            </div>
+          </div>
+        </div>
+
+        <h3 id="sec-9-4" data-toc-label="9.4 Environment, Bump, Normal & Displacement">9.4 Beyond Color: Environment, Bump, Normal &amp; Displacement Mapping</h3>
+
+        <div class="concept-card" id="def-9-4">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 9.4</span>
+              <span class="concept-name">Environment, Bump, Normal &amp; Displacement Mapping</span>
+              <span class="concept-en"> Four Advanced Uses of Textures That Are Not Color </span>
+            </div>
+            <span class="concept-source">Ch 09 §9.6 · Slides 26–36</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              The essence of textures is a numerical array of hardware- interpolated values; there's no need to store only colors! Storing the surrounding panorama is... <strong>Environment Map</strong>Specular reflection/refraction; changing the normal direction only for lighting without modifying the geometry <strong>Bump / Normal Mapping</strong>A 500-face low-poly model might look similar to a 4-million-face high-poly model, but the edges will still be visible when the contours are broken; the true vertex position is determined by the height map in the Vertex Shader. <strong>Displacement Mapping</strong>(The contours and shadows are all true, but they require a sufficiently dense grid or a breakdown of the hardware of Ch 11!)
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Environment Mapping (Cube Map)</strong>: Stores 6 surrounding faces indexed by reflection direction $\mathbf{R} = \text{reflect}(-\mathbf{V}, \mathbf{N})$ (HW selects face by largest absolute component; <code>samplerCube</code> / <code>textureCube()</code>). Sampling coarser mipmap levels fakes <strong>glossiness</strong>; bending rays by <strong>Snell’s Law</strong> approximates single-interface <strong>refraction</strong> (and chromatic dispersion with per-channel indices).</li>
+              <li><strong>Bump Mapping (Blinn)</strong>: Stores normal perturbations $(b_u, b_v)$ or a heightfield differenced across neighbors to perturb $\mathbf{N} \to \mathbf{N}'$ before shading.</li>
+              <li><strong>Normal Mapping</strong>: Stores the perturbed unit normal directly as RGB (often only $x, y$ since $z$ is recoverable up to sign), sampled in the <strong>Fragment Shader</strong>. Enriches interior shading detail at coarse-mesh cost, but <strong>silhouettes remain faceted</strong>.</li>
+              <li><strong>Displacement Mapping</strong>: Samples a heightfield in the <strong>Vertex Shader</strong> (or Tessellation stage) to offset actual vertex positions along normals: $\mathbf{p}' = \mathbf{p} + h \cdot s \cdot \mathbf{n}$. Fixes silhouettes and self-shadowing, but requires dense vertex tessellation.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> Cube Map uses reflection/refraction to detect the environment; Bump/Normal Map modifies the normal direction at the pixel level to fake lighting (the contour is still rough); Displacement Map applies real-world geometry at the vertex/subdivision level (the contour is realistic but depends on the number of vertices).
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Key Exam Comparison</span>
+            <span> <strong>Normal Mapping vs. Displacement Mapping</strong> Core distinction: at which stage is the texture (FS vs. VS/Tess)? Replace geometric contour and shadow (without vs. change)? Requirements for grid density (low vs. high)? </span>
+          </div>
+        </div>
+
+        <div class="bridge-box">
+          <strong>Bridge → Ch 10：</strong> So we walked through the single Pass razerization pipe. Ch10 Unlocked <strong>Alpha Compositing</strong>, <strong>Stencil Buffering</strong>, <strong>Deferred Shading</strong> and advanced image-based space technology that squeezes dye properties from time, space, and command three orthogonal axes.
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 10
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-10">
+          <div class="chapter-kicker">
+            <span>Chapter 10 · Framebuffer, Image-Space &amp; Shader Techniques</span>
+            <span>PDF 1–11 · Slides 1–48</span>
+          </div>
+          <h2 id="h-ch10" data-toc-label="Ch 10 · Framebuffer & Deferred">Ch 10 · Framebuffer Ops, Deferred Shading &amp; Coherence Optimizations</h2>
+          <p class="chapter-thesis">
+            After upgrading the Framebuffer from a "terminal canvas" to a "universal multi-pass intermediate buffer", there has been a qualitative improvement in rendering capabilities: it can now achieve semi-transparent blending, specular reflection, and multi-light source delayed rendering, and the cost can be significantly reduced through time, space, and LOD coherence.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Shaded fragments, multi-pass intermediate buffers (MRT)</div>
+            <div class="io-cell"><strong>Core Question</strong> How to make transparent mixes, area masks, real-time rendering of 100 lamps and cross-frame/cross-resolution acceleration?</div>
+            <div class="io-cell"><strong>Output</strong>Composited final Framebuffer with reflections, translucency &amp; high FPS</div>
+          </div>
+        </section>
+
+        <h3 id="sec-10-1" data-toc-label="10.1 Alpha Compositing & Stencil">10.1 Alpha Compositing &amp; Stencil Buffering</h3>
+
+        <div class="concept-card" id="def-10-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 10.1</span>
+              <span class="concept-name">Alpha Compositing (Over Operator &amp; Premultiplied Alpha)</span>
+              <span class="concept-en"> Transparent blending and pre-multiplied Alpha </span>
+            </div>
+            <span class="concept-source">Ch 10 §10.1 · Slide 2</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              When drawing translucent glass, you cannot directly cover the original pixels. Instead, the new foreground color must be mixed into the background color with an opacity of $\alpha$. Since the mixing formula does not satisfy commutativity, <strong> transparent objects must be drawn after all opaque objects, and they are drawn strictly from back to front </strong> — this is precisely why the Ch 07 Top-Left Rule cannot be violated, nor can shared edges be redrawn!
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>
+              For foreground color $C_f$ with opacity $\alpha \in [0,1]$ ($1$ opaque, $0$ transparent) over background $C_b$, the standard <strong>Over Operator</strong> is $C = \alpha C_f + (1-\alpha)C_b$. Storing <strong>Premultiplied Alpha</strong> $C_f' = \alpha C_f$ simplifies compositing to $C = C_f' + (1-\alpha)C_b$ (Eq 10.1), saving a multiply, composing associatively under repeated blending, and avoiding dark border fringes when filtering transparent textures. Blending is <strong>order-dependent</strong> (sort transparent geometry back-to-front after opaque geometry).
+            </p>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong>  Over Calculator press $\alpha$ mixed view; Premultipled Alpha pre-ceiling $\alpha C_f$ multiplication and anti-posterous filtering of black edges; semi-transparent mixed dependencies, drawing by Back-to-Front after non-transparent objects.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Cross-Link</span>
+            <span> Contrast <a class="xref-pill" href="#def-7-4">↗ Def 7.4</a>: Opaque objects are Earthly-Z best Front-to-Back, translucent objects are required for accuracy Back-to-Front! </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-10-1">
+          <div class="eq-top">
+            <span class="eq-id">Eq 10.1 · Over Operator &amp; Premultiplied Alpha</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← Requires Back-to-Front Order &amp; Top-Left Rule</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$C = \alpha\, C_f + (1 - \alpha)\, C_b \quad\xrightarrow{\;C_f' = \alpha C_f\;}\quad C = C_f' + (1 - \alpha)\, C_b$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">α ∈ [0, 1]</span><span class="eq-term-desc">Foreground opacity ($1$ = fully opaque, $0$ = fully transparent).</span>
+              <span class="eq-term-sym">C_f', C_b</span><span class="eq-term-desc">Premultiplied foreground RGB and existing framebuffer background RGB.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-10-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 10.2</span>
+              <span class="concept-name">Stencil Buffering (Per-Pixel Mask &amp; Counter)</span>
+              <span class="concept-en"> Template Buffering, Plane Reflection, and Recursive Portal Translation </span>
+            </div>
+            <span class="concept-source">Ch 10 §10.2 · Slides 3–7</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              <strong>Stencil Buffer</strong> It's like "programmable <code>if</code> mask tape" on each pixel: it's identical to Z-Buffer's structure, but what's in it, how to compare it, how to pass it or how to change it when it fails is defined by the programmer. For example, when drawing a reflection of the floor, the mirroring of the object across the floor goes out of the floor -- just draw a stamp on the floor in Stencil <code>1</code> and limit the reflection to the pixel in <code>stencil == 1</code>!
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Mechanism</strong>: An auxiliary per-pixel integer buffer (typically 1, 4, or 8 bits; up to 32 bits) tested via programmer-chosen comparison functions (<code>NEVER, ALWAYS, LESS, LEQUAL, GREATER, GEQUAL, EQUAL, NOTEQUAL</code>) against a reference value, with configurable update operations (<code>KEEP, REPLACE, ZERO, INVERT, INCR, DECR</code>) for stencil-fail, depth-fail, and both-pass cases.</li>
+              <li><strong>4-Step Planar Reflections</strong>: (1) Clear stencil to 0; (2) Draw floor writing stencil = 1; (3) Draw mirrored object (e.g., negate $y$ in VS) passing only where stencil <code>EQUAL 1</code>; (4) Draw real object normally.</li>
+              <li><strong>Multi-Bit Uses</strong>: Recursive mirrors &amp; portals (distinguishing recursion depths) and <strong>Shadow Volumes</strong> (counting shadow entry/exit parity in Ch 13).</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> Template buffering is a per-pixel programmable mask/counter. A single bit can represent a plane reflection mask, while multiple bits can represent recursive mirror/portal effects and the shadow body count in Chapter 13.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Forward Link</span>
+            <span> Stencil Buffer ' s <code>INCR/DECR</code> Counting capability will be the leading actor in Pilar III Ch 13 <strong>Shadow Volumes</strong>. </span>
+          </div>
+        </div>
+
+        <h3 id="sec-10-2" data-toc-label="10.2 Deferred Shading & G-Buffer">10.2 Deferred Shading &amp; Multiple Render Targets (MRT)</h3>
+
+        <div class="concept-card" id="def-10-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 10.3</span>
+              <span class="concept-name">Deferred Shading &amp; G-Buffer (MRT)</span>
+              <span class="concept-en"> Delayed Rendering and Geometric Buffering </span>
+            </div>
+            <span class="concept-source">Ch 10 §10.3 · Slides 8–9</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              In traditional Forward Rendering, if there are 100 lights and 1000 objects, the complexity is "objects × lights", and pixels that are occluded are still counted as lighting. <strong>Deferred Shading</strong> splits "geometric drawing" and "lighting calculation" into two steps: Pass 1 uses <strong>MRT</strong> to create several screen textures from the albedo, normal, and depth of each visible pixel (<strong>G-Buffer</strong>); Pass 2 does not touch any triangles in the original scene, but only overlays lighting on the sphere/cone of each light's illumination range in the screen space. The complexity is reduced to "objects + lights"!
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Geometry Pass (MRT)</strong>: Renders scene geometry once using <strong>Multiple Render Targets (MRT)</strong> to output shading inputs (diffuse albedo, surface normal encoded in RGB, depth, material params) into full-screen textures called the <strong>G-Buffer</strong>. Only visible (Z-surviving) surfaces remain.</li>
+              <li><strong>Image-Space Lighting Pass</strong>: Draws no scene geometry—renders a full-screen quad or per-light bounding volumes (sphere for point light, cone for spotlight), reading G-Buffer texels and accumulating light contributions via additive blending (tightened optionally by Stencil Buffer).</li>
+              <li><strong>Trade-Offs</strong>: <em>Pros</em>: Zero hidden-surface shading, no 2nd geometry pass, scales cleanly to many lights, allows per-region shaders. <em>Cons</em>: High G-Buffer memory/bandwidth cost; <strong>awkward for transparency</strong> (G-Buffer holds only 1 surface per pixel → transparent geometry rendered in a separate forward pass afterwards).</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> Pass 1 uses MRT to write the properties of visible surfaces into the G-Buffer; Pass 2 performs volume-based shading only for light sources in the image space, significantly speeding up multi-light source scenes. However, this method requires high memory bandwidth and requires a separate forward pass for semi-transparent objects.
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Exam Contrast</span>
+            <span> It is important to bear in mind the three-step comparison: Forward + Earthly-Z (see still order)  ⁇  Z-Prepass (2 geometry, zero Overdraw)  ⁇ Deferred Shading (1 geometry + G-Buffer bandwidth, optimal multiple light source). </span>
+          </div>
+        </div>
+
+        <h3 id="sec-10-3" data-toc-label="10.3 Three Coherence Optimizations">10.3 Three Orthogonal Image-Space &amp; Shader Optimizations</h3>
+
+        <p>
+          Ch 10 Finally, three representative research techniques were used to demonstrate "how to use the <strong> Course [Consistence] </strong> to cut off the shadowing costs along the three axes of time, space and commands":
+        </p>
+
+        <div class="concept-card" id="def-10-4">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 10.4</span>
+              <span class="concept-name">Reprojection Caching, Geometry-Aware Resizing &amp; Shader Simplification</span>
+              <span class="concept-en"> Temporal multiplexing, spatial bilateral upsampling, and automatic shader simplification </span>
+            </div>
+            <span class="concept-source">Ch 10 §10.4 · Slides 10–48</span>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>
+              Three Strategies for Each Dimension: <strong> ① Reprojection Caching (reducing temporal frequency) </strong>: For two consecutive frames, the pixels of <strong>90%</strong> are seen as the same surface point. The previous frame is reused as a cache lookup table, and only the newly exposed areas are recalculated; <strong> ② Geometry-Aware Resizing (reducing spatial frequency) </strong>: Running expensive shading at low resolution, then using full resolution <strong>Bilateral Filter</strong> for normal and depth upsampling to prevent color blending at object edges; <strong> ③ Shader Simplification (reducing single cost) </strong>: Automatically simplifying complex shaders of distant objects into a lightweight LOD version.
+            </p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+              <li><strong>Reprojection Caching (Temporal)</strong>: Transforms each vertex by both current and previous-frame VP matrices to locate its prior-frame screen position and depth; if stored prior depth matches within tolerance (cache hit, ~90% typical), reuse cached shading; on disocclusion miss, recompute. Misses cluster spatially (good for 2×2 quad coherence). Three staleness/resampling-blur refresh policies: <strong>Implicit</strong> (multi-pass like 3-pass motion blur at 1-pass shading cost), <strong>Random</strong> (refresh random fraction per frame), and <strong>Amortized</strong> (blend old cache with new value).</li>
+              <li><strong>Geometry-Aware Framebuffer Resizing (Spatial)</strong>: Pass 1 shades at low resolution while writing normal &amp; depth via MRT; Pass 2 renders full-resolution geometry (crisp silhouettes) and upsamples via a <strong>Bilateral Filter</strong> weighted by spatial distance $f(d_i)$, normal similarity $w_N(n_i)$, and depth similarity $w_Z(z_i)$ (Eq 10.2) to stop shading from bleeding across edges.</li>
+              <li><strong>Shader Simplification (Per-Instance)</strong>: Lossy perceptual compiler optimization generating shader LODs $f_0, f_1, f_2, \dots$ — <em>Olano et al.</em> reduces texture accesses (especially serialized dependent fetches); <em>Pellacini</em> greedily applies 3 rules minimizing integrated image difference: <code>const ⊕ exp → exp</code>, <code>exp → average(exp)</code>, and <code>for-loop → drop 1 iteration</code>. Deployed via an <strong>Uber Shader</strong> (spatially coherent branching) or multi-pass Deferred LOD, with <strong>Blended LOD</strong> to avoid popping.</li>
+            </ul>
+            <div class="formal-zh-ref">
+              <strong> In brief: </strong> refers to improvements in three aspects: time (cross-frame reprojection cache ~90% hit rate), space (low-pixel density shading + depth/normal bilateral filtering for high-pixel density reconstruction), and single-pixel operations (reducing texture-dependent access / three greedy simplification rules + Uber Shader).
+            </div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Forward Link</span>
+            <span> The Reprojection concept will be revisited in Pillar III Chapter 14 in the form of <strong>Inter-Eye Reprojection</strong>. </span>
+          </div>
+        </div>
+
+        <div class="eq-block" id="eq-10-2">
+          <div class="eq-top">
+            <span class="eq-id">Eq 10.2 · Geometry-Aware Bilateral Upsampling Filter</span>
+            <div class="eq-flow">
+              <span class="eq-flow-tag">← Low-Res Color + Normal + Depth MRT</span>
+            </div>
+          </div>
+          <div class="eq-math">
+            $$C = \frac{\sum_i f(d_i)\, w_N(n_i)\, w_Z(z_i)\, C_i}{\sum_i f(d_i)\, w_N(n_i)\, w_Z(z_i)}$$
+          </div>
+          <div class="eq-anatomy">
+            <div class="eq-anatomy-title">Term-by-Term Anatomy</div>
+            <div class="eq-terms">
+              <span class="eq-term-sym">f(dᵢ)</span><span class="eq-term-desc">Standard spatial bilinear distance weight of neighboring low-res sample $i$.</span>
+              <span class="eq-term-sym">w_N(nᵢ), w_Z(zᵢ)</span><span class="eq-term-desc">Gaussian weights falling off with normal difference and depth difference—suppressing cross-edge samples so silhouettes stay crisp (wide variances degenerate to ordinary bilinear).</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             PILLAR II LEVEL 3: PROBLEM-SOLVING WALKTHROUGHS
+             ================================================================ -->
+        <h2 id="pillar-2-problems" data-toc-label="Level 3 · Problem Lab">Level 3 · Problem-Solving Walkthroughs (Pillar II)</h2>
+
+        <section class="problem-card" id="prob-2-1">
+          <div class="problem-kicker">Problem 2.1 · Real-Time Rendering Artifact Diagnosis (Ch 06–10)</div>
+          <h3>Quickly diagnose and fix four common rendering issues: Z-Fighting, horizon blur, flickering of rotated highlights, and transparent seams.</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="#eq-6-2">↗ Eq 6.2 Hyperbolic Depth</a>
+            <a class="xref-pill" href="#def-7-1">↗ Def 7.1 Top-Left Rule</a>
+            <a class="xref-pill" href="#def-8-1">↗ Def 8.1 Gouraud vs Phong</a>
+            <a class="xref-pill" href="#def-9-3">↗ Def 9.3 Anisotropic</a>
+          </div>
+          <ol>
+            <li><strong> Distant two walls that are close together create a crazy Z-Fighting effect. </strong>: The root cause is the hyperbolic Perspective Pseudodepth. $1/z$ The distribution pulls most of the Z-Buffer precision towards <code>near</code>. <strong> Fix </strong>: Try to push the <code>near</code> plane outwards, tighten <code>far</code>, or increase the distance between the two planes (e.g., as shown in Ch 05, the ground is placed <code>-100.01</code>).</li>
+            <li><strong> The road paste ends up in ash as soon as it reaches a distance </strong>: root causes the pixel texture under the oscillation angle is a thin ellipse, and ordinary Mipmap uses a long axis to select a thick layer and to wipe out the short axis. <strong> Fix </strong>: Open <strong>Anisotropic Filtering</strong> (specify by short axle selection layer + multiple probes along long axes).</li>
+            <li><strong> When the low-poly sphere rotates, the white specular reflection becomes flickering or even disappears. </strong>: The root cause is the use of <strong>Gouraud Shading</strong> (only calculating lighting at the vertices; when the specular reflection falls inside a triangle, all three vertices become dark). <strong> Fixed issue. </strong>: Replaced with <strong>Phong Shading</strong> (interpolation of normal vector + fragment shader inside <code>normalize(vNormal)</code> to calculate the Phong Model pixel by pixel).</li>
+            <li><strong> Fine bright seams appear on the surface of translucent glass spheres along the triangular shared edges </strong>: The reason is that the rasterization overlay rule causes the pixels of the shared edges to be repeatedly emitted to two adjacent triangles, and this is overlapped twice under Alpha Compositing. <strong> Fix </strong>: Strictly follow <strong>Top-Left Rule</strong> to ensure that the pixels of the shared edges belong to only one side, and sort the transparent surfaces in back-to-front order.</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: Why did you open 8xMSA to a long-term horizon with a complex, thin map, and Shimmering still exists on the ground?</summary>
+            <div class="accordion-body">
+              <p>Because <strong> MSAA increases the coverage sampling rate only at the geometry edge of the triangle, but within the triangle every pixel still runs only one flight Shader </strong> -- it's not possible to solve the Aliasing from the deep-high-frequency reduction sample of the triangle! It must be used <strong>Trilinear Mipmapping + Anisotropic Filtering</strong> to remove texture scintillation.</p>
+            </div>
+          </details>
+        </section>
+
+        <section class="problem-card" id="prob-2-2">
+          <div class="problem-kicker">Problem 2.2 · Multi-Pass Pipeline Architecture Design</div>
+          <h3>How can Pillar II technology be used in a 50-point local Point Light interior hall, with a flat mirror floor and several semi-transparent colored glass windows, to achieve high-frame-rate correct rendering?</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="#def-10-1">↗ Def 10.1 Alpha Blending</a>
+            <a class="xref-pill" href="#def-10-2">↗ Def 10.2 Stencil Buffer</a>
+            <a class="xref-pill" href="#def-10-3">↗ Def 10.3 Deferred Shading</a>
+            <a class="xref-pill" href="#def-7-4">↗ Def 7.4 Early-Z</a>
+          </div>
+          <ol>
+            <li><strong> Transparent Subjects → Deferred Shading + Light Bounding Spheres </strong>: First, render the transparent geometry of the hall in a front-to-back order. <strong>G-Buffer (MRT)</strong> (Prefer Early-Z/Hi-Z rendering); The Lighting Pass does not draw full-screen quads. Instead, it creates a Bounding Sphere for each of the 50 point lights, covering their decayed radii, and performs a additive blending to avoid pixel-by-pixel calculations for each light.</li>
+            <li><strong> Mirror floor reflection  ⁇  Stencil Buffer 4 Step </strong>: Clear Stencil paints the mirror floor for 0 Stencil = 1 Vertex Shader flips the field geometry along the floor floor, opens <code>Stencil EQUAL 1</code> only in the floor area.</li>
+            <li><strong> Semi-transparent colour glass windows Forward Pass (Back-to-Front) </strong>: Because the G-Buffer has only one surface per pixel, glass windows must be placed after complete opacity and reflection, sorted off camera <strong>Back-to-Front</strong> and enabled to mix Premsultiplied Alpha <strong>Over Operator</strong> into the final Color Buffer (reading that Z-Buffer does depth test but does not write depth).</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: If <code>gl_FragDepth</code> is rewritten in the Fragment Shader during the G-Buffer Pass for special effects, what immediate hardware performance consequences will occur?</summary>
+            <div class="accordion-body">
+              <p>GPU cannot predict the final depth before running Fragment Shader, and therefore compels <strong> to disable Earth-Z Culling and Hi-Z </strong>, depth test is forced to return to the end of the tube line, and all occlusion fragment runs in vain, leading to severe deterioration of performance.</p>
+            </div>
+          </details>
+        </section>
+
+        <div class="takeaway-box">
+          <strong class="box-kicker">Pillar II Recap · Core Rendering Pipeline</strong>
+          <p>
+            <strong>Ch 05–06</strong>: CPU builds Scene/Buffers → Vertex Shader runs $\mathbf{MVP} = \mathbf{P}\mathbf{V}\mathbf{M}$, clipping in $[-w,w]$ before Perspective Divide into hyperbolic pseudodepth $z'$.<br>
+            <strong>Ch 07–08</strong>: Back-Face Culling + Top-Left Rule + Perspective-Correct Interpolation + Early-Z/Hi-Z + MSAA feed fragments into per-pixel <strong>Phong Shading</strong> evaluating the 4-term <strong>Phong Illumination Model</strong>.<br>
+            <strong>Ch 09–10</strong>: 2×2 Pixel Quads drive Trilinear Mipmapping (+33% mem) &amp; Anisotropic Filtering; multi-pass Framebuffers unlock Alpha Over, Stencil Masks, Deferred G-Buffers, and Temporal/Spatial/Shader-LOD Coherence.
+          </p>
+        </div>
+
+        <nav class="pager-nav" aria-label="Page navigation">
+          <a class="pager-link" href="pillar-1-foundations.html">
+            <span class="pager-dir">← Previous Pillar</span>
+            <span class="pager-title">Pillar I · Foundations (Ch 01–04)</span>
+          </a>
+          <a class="pager-link" href="pillar-3-realtime-advanced.html">
+            <span class="pager-dir">Next Pillar →</span>
+            <span class="pager-title">Pillar III · Advanced RT (Ch 11–14)</span>
+          </a>
+        </nav>
+      </article>
+
+      <aside class="side-toc" aria-label="On this page">
+        <div class="toc-heading">Contents</div>
+        <ul class="toc-list" id="toc-desktop-list"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>COMP5411 · Pillar II Core Pipeline (Ch 05–10) · Offline Static Edition</span>
+      <span> Click <kbd>N</kbd> to open the Notation drawer · Hover over the dashed line term to view the definition </span>
+    </div>
+    <div class="footer-checker" aria-hidden="true"></div>
+  </footer>
+
+  <script src="assets/vendor/katex/katex.min.js"></script>
+  <script src="assets/vendor/katex/auto-render.min.js"></script>
+  <script src="assets/js/dictionary-data.js"></script>
+  <script src="assets/js/glossary-data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/pillar2-widgets.js"></script>
+</body>
+</html>

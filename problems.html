@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Problem Lab · Cross-Chapter Synthesis (Level 3) · COMP5411 CG Atlas</title>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Primary Navigation">
+      <a class="nav-brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
+            <line x1="12" y1="2" x2="12" y2="22"/>
+            <line x1="2" y1="8" x2="22" y2="16"/>
+          </svg>
+        </span>
+        <span>COMP5411 · CG Atlas</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="index.html">Atlas</a>
+        <a class="nav-link" href="pillar-1-foundations.html">I. Foundations</a>
+        <a class="nav-link" href="pillar-2-pipeline.html">II. Pipeline</a>
+        <a class="nav-link" href="pillar-3-realtime-advanced.html">III. Advanced RT</a>
+        <a class="nav-link" href="pillar-4-geometry.html">IV. Geometry</a>
+        <a class="nav-link active" href="problems.html">Problem Lab</a>
+        <a class="nav-link" href="dictionary.html">Dictionary</a>
+      </div>
+      <div class="nav-actions">
+        <button type="button" class="btn-notation" data-open-notation>Dict / Notes <kbd>N</kbd></button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="page-wrap">
+    <div class="paper-grid has-toc">
+      <article class="paper-sheet">
+        <header class="article-header">
+          <h1 class="article-title">Problem Lab · Cross-Chapter Synthesis &amp; Applications</h1>
+          <p class="article-subtitle">
+            Practice combining concepts from different chapters to solve numerical problems and diagnose rendering artifacts. The six walkthroughs cover all 19 chapters and include <code>↗ Def / Eq</code> references, worked steps, and <strong>active-recall questions</strong> with expandable answers.
+          </p>
+          <div class="meta-bar">
+            <span>6 Cross-Chapter Walkthroughs</span>
+            <span class="meta-sep">·</span>
+            <span>+ 8 Per-Pillar Problems</span>
+            <span class="meta-sep">·</span>
+            <span>100% In-Scope (EXAM_SCOPE.md)</span>
+          </div>
+          <div class="tag-row">
+            <span class="tag tag-accent">Level 3 Synthesis</span>
+            <span class="tag tag-sage">Worked Numbers</span>
+            <span class="tag tag-slate">Active Recall</span>
+          </div>
+        </header>
+
+        <details class="toc-mobile">
+          <summary>Contents</summary>
+          <ul class="toc-list" id="toc-mobile-list" style="margin-top:10px;"></ul>
+        </details>
+
+        <div class="table-scroll">
+          <table class="editorial-table">
+            <thead>
+              <tr><th>Per-Pillar Quick Index</th><th>Covered Chapters</th><th>Jump</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Pillar I · Problems 1.1 – 1.2</strong></td><td>Pivot Rotation, Cross-Product Normal, CT Level Set → 2-Manifold &amp; Half-Edge</td><td><a class="xref-pill" href="pillar-1-foundations.html#pillar-1-problems">↗ Pillar I</a></td></tr>
+              <tr><td><strong>Pillar II · Problems 2.1 – 2.2</strong></td><td>Sloping Textured Wall Aliasing/Z-Fighting + 50-Light Deferred/Stencil/Alpha Hall</td><td><a class="xref-pill" href="pillar-2-pipeline.html#prob-2-1">↗ Pillar II</a></td></tr>
+              <tr><td><strong>Pillar III · Problems 3.1 – 3.2</strong></td><td>Watertight Tessellation + Progressive Buffers + 4 Shadow/VR Bug Diagnoses</td><td><a class="xref-pill" href="pillar-3-realtime-advanced.html#prob-3-1">↗ Pillar III</a></td></tr>
+              <tr><td><strong>Pillar IV · Problems 4.1 – 4.2</strong></td><td>Scanned Face Denoising/Remeshing/UV + CAD Gear (NURBS) vs. Character (Subdiv)</td><td><a class="xref-pill" href="pillar-4-geometry.html#prob-4-1">↗ Pillar IV</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             WALKTHROUGH 1
+             ================================================================ -->
+        <h2 id="w1-life-of-triangle" data-toc-label="W1 · Life of a 3D Triangle">Walkthrough 1 · Life of a 3D Triangle (End-to-End Pipeline Trace)</h2>
+        <section class="problem-card">
+          <div class="problem-kicker">Cross-Chapter · Ch 03 + Ch 06 + Ch 07 + Ch 08 + Ch 09 + Ch 10</div>
+          <h3>Problem: From Object Space to screen light, hand-to-hand track the key transformation, cropping, perceiving plug-in, Phong light and Framebuffer of a texture-based 3D triangle vertex $\mathbf{p}_{\text{obj}} = (2, 0, -4, 1)^T$ experience.</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="pillar-1-foundations.html#def-3-2">↗ Def 3.2 Homogeneous</a>
+            <a class="xref-pill" href="pillar-2-pipeline.html#eq-6-1">↗ Eq 6.1 Perspective</a>
+            <a class="xref-pill" href="pillar-2-pipeline.html#def-7-3">↗ Def 7.3 Persp Interp</a>
+            <a class="xref-pill" href="pillar-2-pipeline.html#eq-8-1">↗ Eq 8.1 Phong Model</a>
+            <a class="xref-pill" href="pillar-2-pipeline.html#def-9-2">↗ Def 9.2 Mipmapping</a>
+            <a class="xref-pill" href="pillar-2-pipeline.html#def-10-1">↗ Def 10.1 Alpha Over</a>
+          </div>
+          <ol>
+            <li><strong>Vertex Shader ($\mathbf{M} \to \mathbf{V} \to \mathbf{P}$)</strong>: Set $\mathbf{M}=\mathbf{V}=\mathbf{I}$ symmetric view view $n=1,\; f=9,\; \text{right}=\text{top}=1$ ($90^\circ$ FOV). By Eq 6.1 $a=-\frac{f+n}{f-n}=-\frac{10}{8}=-1.25$, $b=-\frac{2fn}{f-n}=-\frac{18}{8}=-2.25$, the Clip Space coordinates:
+              $$\mathbf{p}_{\text{clip}} = \begin{bmatrix} 1 & 0 & 0 & 0 \\ 0 & 1 & 0 & 0 \\ 0 & 0 & -1.25 & -2.25 \\ 0 & 0 & -1 & 0 \end{bmatrix} \begin{bmatrix} 2 \\ 0 \\ -4 \\ 1 \end{bmatrix} = \begin{bmatrix} 2 \\ 0 \\ 2.75 \\ 4 \end{bmatrix}$$
+            </li>
+            <li><strong>Clip Space Crop with Perspective Divide</strong>divide by $w_c = 4$ <em>Previously</em>Verification $-w_c \le x_c, y_c, z_c \le w_c$：Here $2, 0, 2.75 \in [-4, 4]$，fully within the visual cone, no clipping required! Divide by the following. $w_c = 4$ Get NDC:$(x', y', z') = (0.5,\; 0,\; 0.6875)$. Pay attention to depth though. $z=-4$ near-to-far interval $[1,9]$ The course notes on computer graphics are as follows: $37.5\%$but hyperbolic pseudo-depth $z'=0.6875$ has devoured $[-1,+1]$ Z-Buffer precision $\frac{1.6875}{2} = 84.4\%$！</li>
+            <li><strong> Rasterization and Perspective Correction Interpolation (Ch 07) </strong>: Viewport Transform maps to pixel coordinates; the GPU first performs $(0.5, 0)$ mapping to pixel coordinates; then <strong>Back-Face Culling</strong> (verifies the sign of the screen-space 2D directed area), and finally <strong>Top-Left Rule</strong> applies sampling coverage to pixels without overlapping or missing areas on shared edges. For each covered pixel, the hardware does not directly perform $(u,v)$ screen linear interpolation, but instead interpolates $(u/w_c,\; v/w_c,\; 1/w_c)$ and then divides to restore the true texture coordinates and per-pixel normal $\hat{\mathbf{n}}$.</li>
+            <li><strong> Texture filtering in parallel with Phong shadowing (Ch 08-09) </strong>: Fragment Shader runs in <strong>2×2 Pixel Quads</strong>, and hardware uses a limited margin <code>dFdx/dFdy</code> to calculate the texture footprint selection <strong>Trilinear Mipmap</strong> (or multiple filters sampled by anisotropic) to read Diffuse correction albedo $k_d$, and to insert <strong>Phong Illumination Model</strong> $C = k_a L_a + k_d(\hat{\mathbf{n}}\cdot\hat{\mathbf{l}})L_d + k_s(\hat{\mathbf{r}}\cdot\hat{\mathbf{v}})^\alpha L_s$ (note first to move the plug-in to <code>normalize()</code>!).</li>
+            <li><strong> Depth testing and frame buffer merging (Ch 07, &amp; Ch 10) </strong>: If not modified, <code>gl_FragDepth</code> and without <code>discard</code>, <strong>Early-Z / Hi-Z</strong> will discard occluded pixels before running the Fragment Shader; opaque pixels are directly overwritten in the Color/Z-Buffer, while translucent pixels are blended using the Back-to-Front method at the end. <strong>Over Operator</strong></li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: Why must Clipping be performed before the Perspective Divide ($w_c$), and after the 4D Homogeneous Clip Space?</summary>
+            <div class="accordion-body">
+              <p>For triangles that cross the camera plane $z_e = 0$ (i.e., $w_c = 0$), dividing by $w_c$ results in an infinite value, even if the vertex behind the camera ($w_c &lt; 0$) is flipped and projected forward on the screen! In Clip Space, using linear inequalities $-w_c \le x_c,y_c,z_c \le w_c$ completely avoids the $w_c \le 0$ singularity.</p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================
+             WALKTHROUGH 2
+             ================================================================ -->
+        <h2 id="w2-aliasing-unified" data-toc-label="W2 · Unified Aliasing Diagnosis">Walkthrough 2 · Unified Aliasing Diagnosis Across the Entire Course</h2>
+        <section class="problem-card">
+          <div class="problem-kicker">Cross-Chapter · Ch 02 + Ch 07 + Ch 09 + Ch 13 + Ch 15</div>
+          <h3>Final-Term High-Frequency Discrimination - "Aliasing" appears in five different forms across the five chapters of COMP5411. Please create a unified diagnostic table: how to instantly identify the cause from the symptoms and the only correct anti-aliasing solution?</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="pillar-1-foundations.html#def-2-1">↗ Def 2.1 Sampling</a>
+            <a class="xref-pill" href="pillar-2-pipeline.html#def-7-5">↗ Def 7.5 MSAA</a>
+            <a class="xref-pill" href="pillar-2-pipeline.html#def-9-2">↗ Def 9.2 Mip &amp; Aniso</a>
+            <a class="xref-pill" href="pillar-3-realtime-advanced.html#def-13-4">↗ Def 13.4 Shadow PCF</a>
+            <a class="xref-pill" href="pillar-4-geometry.html#def-15-1">↗ Def 15.1 Spectral Filter</a>
+          </div>
+          <p>The mathematical roots of all aliasing are identical: <strong> Dispersed sampling rates are less than twice the maximum frequency of the signal (violating Nyquist sampling theorem) </strong>, with high-frequency energy folding disguised as low-frequency false signals. However, unlike samplers in different domains, solutions must not be mixed:</p>
+
+          <div class="table-scroll">
+            <table class="editorial-table">
+              <thead>
+                <tr><th>Aliasing Domain</th><th>Visual Symptom</th><th>Root Cause</th><th>Correct Remedy (In-Scope)</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Temporal (Ch 02)</strong></td>
+                  <td>Wagon-Wheel Effect</td>
+                  <td>Frame rate (time sampling rate) is less than twice the frame rate frequency</td>
+                  <td>Increase frame rate or perform temporal filtering (Motion Blur)</td>
+                </tr>
+                <tr>
+                  <td><strong>Geometry Edge (Ch 07)</strong></td>
+                  <td>Jagged edges</td>
+                  <td>Triangular coverage test with 1 central point per pixel</td>
+                  <td><strong>MSAA</strong> (Per-pixel multi-sampling oversampling + depth, executed only once for FS) or SSAA</td>
+                </tr>
+                <tr>
+                  <td><strong>Texture Minification (Ch 09)</strong></td>
+                  <td>Shimmering or flickering of distant ground textures</td>
+                  <td>1. A pixel covers multiple texels; point sampling jumps / Square Mipmap oversaturation</td>
+                  <td><strong>Trilinear Mipmapping</strong> (+33% video memory) + <strong>Anisotropic Filtering</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>Shadow Map (Ch 13)</strong></td>
+                  <td>Large-scale mosaic edges in shadows</td>
+                  <td>Light space depth map texels are magnified on a close-up screen</td>
+                  <td>Increase Shadow Map Resolution, Tighten Light Cone + <strong>PCF</strong> (First Comparison, Then Average)</td>
+                </tr>
+                <tr>
+                  <td><strong>3D Mesh Noise (Ch 15)</strong></td>
+                  <td>The scanned grid surface is covered with high-frequency spiky bristles.</td>
+                  <td>Irregular surface sampling with high-frequency noise components $\kappa_k \to 2$</td>
+                  <td>Low-pass filtering: <strong>Taubin Smoothing</strong> or <strong>Implicit Cotangent Flow</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: Why does "running at 16x MSAA" not solve the problem of distant texture flickering, nor does it fix the blocky jaggedness in the nearby Shadow Map?</summary>
+            <div class="accordion-body">
+              <p>Because <strong> MSAA only increases the coverage sample at the triangle geometry silhouette edge, each pixel within the triangle only runs one Fragment Shader </strong> -- the texture scintillation and shadow edge sawer sampling phase occurs within the <strong> triangle </strong>! It must be solved with <strong>Mipmap/Anisotropic</strong> and <strong>PCF</strong>, respectively.</p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================
+             WALKTHROUGH 3
+             ================================================================ -->
+        <h2 id="w3-shadow-selection" data-toc-label="W3 · Real-Time Shadow Engineering">Walkthrough 3 · Real-Time Shadow Selection &amp; Artifact Debugging</h2>
+        <section class="problem-card">
+          <div class="problem-kicker">Cross-Chapter · Ch 08 + Ch 10 + Ch 11 + Ch 13</div>
+          <h3>Compare the applicable boundaries of Planar Projection, Shadow Volumes, and Shadow Maps. Also, explain how to integrate real-time shadows and optimize all common issues in a complex open-world scene that uses Deferred Shading (Chapter 10).</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="pillar-2-pipeline.html#def-10-2">↗ Def 10.2 Stencil</a>
+            <a class="xref-pill" href="pillar-2-pipeline.html#def-10-3">↗ Def 10.3 Deferred</a>
+            <a class="xref-pill" href="pillar-3-realtime-advanced.html#def-11-2">↗ Def 11.2 GS Silhouette</a>
+            <a class="xref-pill" href="pillar-3-realtime-advanced.html#def-13-2">↗ Def 13.2 Planar</a>
+            <a class="xref-pill" href="pillar-3-realtime-advanced.html#def-13-3">↗ Def 13.3 Volumes</a>
+            <a class="xref-pill" href="pillar-3-realtime-advanced.html#def-13-4">↗ Def 13.4 Maps &amp; PCF</a>
+          </div>
+          <ol>
+            <li><strong> Algorithms phase-out and selection </strong>:
+              <ul>
+                <li><em>Planar Projection</em> Only a single plane with no self-shading is suitable for a very simple gallery or for a specific plane shadow (and requires Stencil to prevent a break out of the edge of the floor + Deep Ofset against Z-Fighting).</li>
+                <li><em>Shadow Volumes</em> Although it has pixel-grade sharp accuracy (and can be used to squeeze 6-index Adjacency in real time with Ch 11 Geometry Shader), the high complexity of open world occulusion is likely to explode due to full-screen overlapping shadows <strong>Fill Rate</strong>.</li>
+                <li>The complex open world is therefore the preferred <strong>Additive Shadow Mapping</strong>: complexity and geometry of the scene are decoupled, and natural support is given to any cavity and self-shading.</li>
+              </ul>
+            </li>
+            <li><strong> seamlessly integrates with Deferred Shading (Chapter 10) </strong>:
+              <ul>
+                <li><strong>Pass 1（Light Depth Pass）</strong>: Rendering from the light source perspective to the Shadow Map using FBO (only Depth, no need for color and texture).</li>
+                <li><strong>Pass 2（G-Buffer Pass）</strong>: Rendering the scene from the main camera, capturing MRT buffers such as Albedo, Normal, and Depth.</li>
+                <li><strong>Pass 3（Deferred Lighting Pass）</strong>: Write the environment light without conditions $k_a L_a$ (never shrouded!), then calculate $D_E$ and $(s,t)$ for each light source to re-establish the position of 3D in screen space, and use <strong>PCF</strong> to extract $s(p) = \frac{1}{k^2}\sum \mathbf{1}[D_L(s_i,t_j) \ge D_E - \epsilon]$, only to adjust Diffuse + Specurar! And perfectly avoid the waste of being shadowed by the occulusion figment.</li>
+              </ul>
+            </li>
+            <li><strong> Bug-tip closed ring </strong>: if a stripe of light is formed <strong>Self-Shadowing (Shadow Acne)</strong> $\to$ with an appropriate increase of Decth Bias $\epsilon$; if the bottom shadow of the person is suspended (<strong>Detached Shadow</strong>] $\to$ shrinks $\epsilon$; if the shadow is visible $\to$ tight light + higher resolution + enabled <strong>PCF</strong> (by no advance mean depth).</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: Why does Ch 13 say that Subtractive Shadow Mapping, like Deferred Shading, only depends on the screen resolution, yet has a fatal lighting error?</summary>
+            <div class="accordion-body">
+              <p>Subtracting Shadow Mapping to darken the finished image directly in the screen space with a shadow mask -- which, while skipping through the Primitive judgment, also uses the <strong> Ambient environment light that has been mixed into the image to black </strong>, contrary to Eq 13.1 (shade only occusion direct light Diffuse + Specular)!</p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================
+             WALKTHROUGH 4
+             ================================================================ -->
+        <h2 id="w4-mesh-cleaning" data-toc-label="W4 · Scanned Mesh Cleaning Pipeline">Walkthrough 4 · Noisy Scanned Mesh Cleaning &amp; Remeshing Pipeline</h2>
+        <section class="problem-card">
+          <div class="problem-kicker">Cross-Chapter · Ch 04 + Ch 15 + Ch 17</div>
+          <h3>A medical CT/3D scanning system has produced a coarse mesh with 2 million faces using Marching Cubes. This mesh includes a small number of non-manifold edges, severe high-frequency stair noise, and a large number of extremely slender needle-shaped triangles. The data is ready to be input into a finite element method (FEM) for fabric/elastic physical simulation. The design includes a complete end-to-end geometric processing pipeline.</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="pillar-1-foundations.html#def-4-1">↗ Def 4.1 Marching Cubes</a>
+            <a class="xref-pill" href="pillar-1-foundations.html#def-4-2">↗ Def 4.2 2-Manifold</a>
+            <a class="xref-pill" href="pillar-1-foundations.html#def-4-3">↗ Def 4.3 Half-Edge</a>
+            <a class="xref-pill" href="pillar-4-geometry.html#def-15-3">↗ Def 15.3 Implicit Flow</a>
+            <a class="xref-pill" href="pillar-4-geometry.html#def-17-2">↗ Def 17.2 Isotropic Remesh</a>
+          </div>
+          <ol>
+            <li><strong> Step 1 · Topology verification and Half-Edge database construction (Chapter 04) </strong>: First, check and clean up <strong>Non-Manifold Edges</strong> (3+ faces sharing a single edge) and <strong>Pinch Vertices</strong> (two fan surfaces meeting at a point). Ensure that each vertex's neighborhood is a single disk or semi-disc, allowing for valid construction. <strong>Half-Edge (DCEL)</strong> Data structure, enabling subsequent <code>VV</code>/<code>VF</code> neighborhood queries and local edge flipping to be completed within $O(1)$/$O(d)$.</li>
+            <li><strong> Step 2 · Reducing high-frequency noise in steps while maintaining volume (Chapter 15) </strong>: Marching Cubes can produce regular high-frequency stepped artifacts in a voxel grid. Due to the extremely uneven sampling of the original grid, using a uniform explicit Laplacian directly would cause <strong> Shrinkage (organ/finger atrophy) </strong>. It also results in tangential drift. It is recommended to use <strong>Implicit Cotangent Curvature Flow</strong> $(\mathbf{I} - \lambda dt\mathbf{L})\mathbf{X}^{n+1} = \mathbf{X}^n$ (large-step unconditional stability, geometric perception, no need for expansion steps), or lighter <strong>Taubin Smoothing</strong> ($\lambda=0.33, \mu=-0.34$).</li>
+            <li><strong> Step 3 · Global Isotropic Remeshing Preparation for FEM (Chapter 17) </strong>: FEM physical simulation requires high circularity ($\rho_{\text{norm}} = \frac{\sqrt{3}R}{\ell_{\min}} \approx 1$). An equilateral triangle (extreme acute angles can lead to numerical matrix ill-condition and inversion). The target edge length is $L$. The iteration performs a four-step loop:
+              <ul>
+                <li>Split all the $\ell &gt; \frac{4}{3}L$'s overly long sides;</li>
+                <li>Collapse all $\ell &lt; \frac{4}{5}L$’s short sides (always checking the adjacent normal dot product $\mathbf{N}_{ijk}\cdot\mathbf{N}_{kjl} \ge 0$, and collapsing the flip!);</li>
+                <li>The Flip side aims to reduce the squared difference with the optimal degree (inner point 6 / boundary 4), and ensures that the two triangles form a convex quadrilateral;</li>
+                <li>Tangential Centre $\mathbf{p}_i \leftarrow \mathbf{p}_i + \lambda(\mathbf{I}-\hat{\mathbf{n}}_i\hat{\mathbf{n}}_i^T)L(\mathbf{p}_i)$ evenly sampled without compromising the anatomy shape.</li>
+              </ul>
+            </li>
+            <li><strong> Step 4 · Local Dynamic Repair During Simulation (Chapter 17) </strong>: After an object begins to deform significantly or tear, global recalculation is no longer performed. Instead, only the locally affected areas with poor roundness are subjected to greedy local Remeshing. If the quality of the affected element improves, the modification is submitted.</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: Please verify on-site why the Split threshold for Isotropic Remeshing is exactly $\frac{4}{3}L$, and the Collapse threshold is exactly $\frac{4}{5}L$?</summary>
+            <div class="accordion-body">
+              <p>Split the long side $\ell$ into two parts $\ell/2$, ensuring the deviation before and after the operation is equal to $L$, with an error of $\ell_{\max} - L = L - \frac{1}{2}\ell_{\max} \implies \frac{3}{2}\ell_{\max} = 2L \implies L_{\max} = \frac{4}{3}L$. Collapse the short side $\ell$ by typically elongating the adjacent edge to approximately $\frac{3}{2}\ell$, also ensuring the error is equal to $L - \ell_{\min} = \frac{3}{2}\ell_{\min} - L \implies \frac{5}{2}\ell_{\min} = 2L \implies L_{\min} = \frac{4}{5}L$.</p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================
+             WALKTHROUGH 5
+             ================================================================ -->
+        <h2 id="w5-vr-delivery" data-toc-label="W5 · Multi-Million Tri VR Delivery">Walkthrough 5 · Multi-Million Triangle Delivery for High-FPS VR</h2>
+        <section class="problem-card">
+          <div class="problem-kicker">Cross-Chapter · Ch 02 + Ch 04 + Ch 10 + Ch 12 + Ch 14</div>
+          <h3>Problem: You need to render a museum hall model with 5 million triangles smoothly into a VR headset at a frame rate of 90 Hz (with a total budget of only 11.1 ms per frame). There should be no LOD jumps and no vertical parallax vertigo. Please provide a complete data flow and key quantitative calculations!</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="pillar-1-foundations.html#def-2-2">↗ Def 2.2 Throughput</a>
+            <a class="xref-pill" href="pillar-2-pipeline.html#def-10-4">↗ Def 10.4 Coherence</a>
+            <a class="xref-pill" href="pillar-3-realtime-advanced.html#def-12-2">↗ Def 12.2 QEM</a>
+            <a class="xref-pill" href="pillar-3-realtime-advanced.html#def-12-4">↗ Def 12.4 Progressive Buf</a>
+            <a class="xref-pill" href="pillar-3-realtime-advanced.html#eq-14-2">↗ Eq 14.2 Off-Axis VR</a>
+            <a class="xref-pill" href="pillar-3-realtime-advanced.html#def-14-3">↗ Def 14.3 Reprojection</a>
+          </div>
+          <ol>
+            <li><strong> Calculator budget diagnosis (Ch 02) </strong>: Double-eye $1920\times 1080$@ $90\text{ Hz}$ means per second pixel swallowing up to $2 \times 2.07\text{M} \times 90 \approx 3.73\times 10^8$ pixel/s; if not simplified, direct double-eye rendering of 5 million triangles is converted up to $9\times 10^8$ per second vertebrae, and the vision microtribe triggers a serious 2x2 Pixel Quad utilization rate collapse.</li>
+            <li><strong> Offline Homotopy Simplification (Chapter 12 QEM) </strong>: Use <strong>Memoryless QEM</strong> Priority Queue Collapse Edge, protecting the sharp edges of architectural colonnades (automatic nail binding of error ellipsoid folds and corners), generating LOD sequences corresponding to multi-level topology for each exhibition area's patches.</li>
+            <li><strong> GPU Static Buffer + Non-jumping Geomorph (Ch 12 Progress Buffers) </strong>: VR is extremely sensitive to flashing and jumping images, and VDPM dynamically indexing CPUs drag down frames. Adopt <strong>Progressive Buffers</strong>: Each Patch still static Index Buffer + aligned Finine VB / Coarse Parent VB, done at top point in Vertex Shader <code>smoothstep</code> interpolation (shared distance equal$\implies$ 0; Patch Centre transcends the transformation end $+R$ before cutting down $\implies$ 0 Poppin]. If running on DX12/Vulkan, it is also available <strong>Mesh Shaders</strong> (Ch 11) for full GPU wrestrum with Zoclin.</li>
+            <li><strong> Unscary-eye Matrix (Ch 14 Off-Axis Quantitative Example) </strong>: Strictly prohibit Toe-In rotation! Let the width of the virtual reference screen be $w=60\text{ cm}$, height be $h=36\text{ cm}$, viewing distance be $d=60\text{ cm}$, pupil distance be $\text{IPD}=6\text{ cm}$, near plane be $z_{\text{near}}=10\text{ cm}$.
+              <ul>
+                <li>Pure Translation View Matrix: $\mathbf{V}_R = \mathbf{T}(-3, 0, -60)$, $\mathbf{V}_L = \mathbf{T}(+3, 0, -60)$ (0° rotation, image plane strictly coplanar, vertical parallax $\Delta y \equiv 0$).</li>
+                <li>From Eq 14.2, the right-eye asymmetric cone is: $\text{top} = 10\cdot\frac{36}{120} = 3.0$, $\text{bottom}=-3.0$, $\text{right}_R = 10\cdot\frac{60-6}{120} = 4.5$, $\text{left}_R = -10\cdot\frac{60+6}{120} = -5.5$ (with $\text{left}_L=-4.5,\; \text{right}_L=+5.5$ being the left-eye symmetric counterpart).</li>
+              </ul>
+            </li>
+            <li><strong> Double-eye acceleration (Ch 10 &amp; Ch 14) </strong>: Full rendering of the left eye with <strong>Inter-Eye Reprojection</strong> first and irrelevant perspectives with depth reprojection/Albedo pixel to the right eye, only recalculating the <strong> Specular high light </strong> associated with very few occulusion exposure gaps; folding <strong>Foveated Rendering</strong> lower outer horizon shadowing density and steady locking 90 Hz!</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: If we apply the Progressive Buffers approach described above, and substitute the left and right eye positions for <code>smoothstep</code> and $d$ respectively, what minor issues might arise?</summary>
+            <div class="accordion-body">
+              <p>Left and Right Eye Calculated Camera Distance for the Same Vertex $d_L \neq d_R$This leads to a slight geometry discrepancy in Geomorph's position, as seen in the right and right eyes!<strong>Mid-eye / Cyclopean position</strong>Unified Computational Two-eyes Shared Geomorph Factor $\alpha$。</p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================
+             WALKTHROUGH 6
+             ================================================================ -->
+        <h2 id="w6-coarse-to-textured" data-toc-label="W6 · Coarse Mesh to Textured Smooth Surface">Walkthrough 6 · Coarse Control Mesh to Textured Smooth Surface</h2>
+        <section class="problem-card">
+          <div class="problem-kicker">Cross-Chapter · Ch 04 + Ch 09 + Ch 11 + Ch 16 + Ch 18 + Ch 19</div>
+          <h3>Starting from a very lightweight 500-sided quadrilateral base character model, it is necessary to transform it into a final movie/game-level surface with high-definition hand-painted skin textures, smooth contours, and sharp collars. This requires the integration of parametric UV unwrapping, surface tessellation, normal-based rendering, and texture filtering, along with the verification of key formulas.</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="pillar-2-pipeline.html#def-9-2">↗ Def 9.2 TexFilter</a>
+            <a class="xref-pill" href="pillar-3-realtime-advanced.html#def-11-3">↗ Def 11.3 HW Tess</a>
+            <a class="xref-pill" href="pillar-4-geometry.html#def-16-3">↗ Def 16.3 Multi-Chart</a>
+            <a class="xref-pill" href="pillar-4-geometry.html#def-18-4">↗ Def 18.4 Tensor Limit</a>
+            <a class="xref-pill" href="pillar-4-geometry.html#def-19-2">↗ Def 19.2 Catmull–Clark</a>
+            <a class="xref-pill" href="pillar-4-geometry.html#def-19-3">↗ Def 19.3 Creases</a>
+          </div>
+          <ol>
+            <li><strong> Why not use Tensor-Product NURBS? (Chapter 18 → Chapter 19) </strong>: There are a large number of degrees of freedom at the joints of the head, neck, and limbs. $n=3, 5$ nodes, while Tensor-product NURBS adheres to this principle. $M\times N$: Rectangular topology (all inner points meet at 4 points), and it is extremely difficult to maintain continuity across the segments by forced splicing. Therefore, we should maintain the original quadrilateral topology (never attempt to triangulate first!). We can directly choose <strong>Catmull–Clark Subdivision</strong> (B-Spline of degree 4 at regular areas) for continuity, and $C^2$ for the singularity points. $n\neq 4$: The degree of complexity can be smoothly reduced to $C^1$.</li>
+            <li><strong> Closed-role UV Unfolding (Ch 16 Multi-Chart Atlas) </strong>: On a rough base mesh (only 500 faces, very fast to solve!), cut along lines with low visibility and high curvature, such as along the seams of clothing, into several disc-like topological blocks (<strong>Stage 1 Chartification</strong>). Copy the cut vertices and reassign them to the opposite side's index; for each block, use <strong>Free-Boundary（Virtual Boundary + Mean-Value Weights）</strong> or Delaunay-based <strong>Harmonic Weights</strong> to solve for flip-free conformal UVs (<strong>Stage 2 Parameterization</strong>); finally, arrange them compactly into a single UV Atlas (<strong>Stage 3 Packing</strong>).</li>
+            <li><strong> Zig-Zag subdivision and exact limit rendering (Chapter 19 &amp; Chapter 11) </strong>:
+              <ul>
+                <li>Assign integer sharpness to the collar crease edge $s=3$: The first 3 passes of subdivision apply a sharp 1D rule to the crease edge ( $E=\text{midpoint},\; V'=\frac{3}{4}V+\frac{1}{8}(V_L+V_R)$ ), and then switch back to the standard Catmull–Clark smooth rule.</li>
+                <li><strong> Numerical Validation </strong>: Set an inner point $V=(0,0,0)$ (degrees $n=4$) in a rule quadrilateral grid, four adjacent contour averages $\bar{F}=(0,0,0.4)$, four adjacent median points $\bar{R}=(0,0,0.2)$. The new vertebrae position after a round of breakdown by Eq 19.2 is:
+                  $$V' = \frac{\bar{F} + 2\bar{R} + (4-3)V}{4} = \frac{(0,0,0.4) + (0,0,0.4) + (0,0,0)}{4} = (0, 0, 0.2)$$
+                </li>
+                <li>After subdividing in 3–4 passes, use the <strong>Tangent Masks</strong> cross product to calculate the exact normal direction using the $\hat{\mathbf{n}}$ method. Then, use the <strong>Evaluation Mask</strong> step to move all vertices to the exact limit surface position (in real-time games, the coarse control mesh can also be directly sent to the Ch 11 <strong>Hardware Tessellation</strong> pipeline for adaptive subdivision on the GPU!).</li>
+              </ul>
+            </li>
+            <li><strong> Mapping Sampling and Anti-Disparity (Chapter 09) </strong>: Artists draw skin and fabric maps on the UV Atlas; this is enabled during rendering. <strong>Trilinear Mipmapping + Anisotropic Filtering</strong> Eliminate perspective zooming and skew flickering, and provide pixel-safe margins (Gutter) between different maps during packing to prevent the coarse Mipmap level from overlapping adjacent map blocks and causing color leakage through the UV seams!</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: If we only interpolate vertex normal values on the coarse 500-face mesh to achieve accurate light direction in surface rendering without subdividing the surface, why does the character's side face still look incorrect from a close-up perspective?</summary>
+            <div class="accordion-body">
+              <p>Because Phong / Gouraud Shading is just an <strong> surface shading interpolation technique </strong>, it only smooths the internal light transitions without changing the geometric vertex positions—the model's <strong> external silhouette remains a rigid polygonal line </strong>! Subdivision truly encrypts and smoothes the 3D geometry itself, making the contours and highlights smooth and rounded.</p>
+            </div>
+          </details>
+        </section>
+
+        <div class="takeaway-box">
+          <strong class="box-kicker">Exam Strategy
+          <p>
+            1. <strong> Write first the precise English term + one sentence of the core formula </strong>: e.g. answer shadows will be thrown out directly $C(p)=k_a L_a + s(p)[\text{Diff}+\text{Spec}]$, answer will be smoothed out $h(\kappa)=(1-\lambda\kappa)(1-\mu\kappa)$ and the answering body will write directly the asymmetric boundary of Off-Axis.<br>
+            <strong> Vigilance 5 The Great Classic Inverse Trap </strong>: Clipping will be ahead of perspective divide; MSCA will not cure texture/shading aliasing; Shadow Map will never be averaged Depth; Stencil Shadow Volume will be first Front INCR after Back DCR; Catmull-Clark will not be triangulated first.<br>
+            3. <strong> Press <kbd>N</kbd> to open the Notation drawer </strong> at any time, define the full course 40+ core symbol with the English, and complete the full spectrum scan 20 minutes before the exam!
+          </p>
+        </div>
+
+        <nav class="pager-nav" aria-label="Page navigation">
+          <a class="pager-link" href="pillar-4-geometry.html">
+            <span class="pager-dir">← Previous Pillar</span>
+            <span class="pager-title">Pillar IV · Geometry Processing (Ch 15–19)</span>
+          </a>
+          <a class="pager-link" href="index.html">
+            <span class="pager-dir">Return to Hub →</span>
+            <span class="pager-title">Atlas Overview &amp; Olog Graph</span>
+          </a>
+        </nav>
+      </article>
+
+      <aside class="side-toc" aria-label="On this page">
+        <div class="toc-heading">Contents</div>
+        <ul class="toc-list" id="toc-desktop-list"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>COMP5411 · Level 3 Cross-Chapter Problem Lab · Offline Static Edition</span>
+      <span> Click <kbd>N</kbd> to open the Notation drawer · Hover over the dashed line term to view the definition </span>
+    </div>
+    <div class="footer-checker" aria-hidden="true"></div>
+  </footer>
+
+  <script src="assets/vendor/katex/katex.min.js"></script>
+  <script src="assets/vendor/katex/auto-render.min.js"></script>
+  <script src="assets/js/dictionary-data.js"></script>
+  <script src="assets/js/glossary-data.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

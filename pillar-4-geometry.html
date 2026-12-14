@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pillar IV · Geometry Processing &amp; Surfaces (Ch 15–19) · COMP5411 CG Atlas</title>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Primary Navigation">
+      <a class="nav-brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
+            <line x1="12" y1="2" x2="12" y2="22"/>
+            <line x1="2" y1="8" x2="22" y2="16"/>
+          </svg>
+        </span>
+        <span>COMP5411 · CG Atlas</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="index.html">Atlas</a>
+        <a class="nav-link" href="pillar-1-foundations.html">I. Foundations</a>
+        <a class="nav-link" href="pillar-2-pipeline.html">II. Pipeline</a>
+        <a class="nav-link" href="pillar-3-realtime-advanced.html">III. Advanced RT</a>
+        <a class="nav-link active" href="pillar-4-geometry.html">IV. Geometry</a>
+        <a class="nav-link" href="problems.html">Problem Lab</a>
+        <a class="nav-link" href="dictionary.html">Dictionary</a>
+      </div>
+      <div class="nav-actions">
+        <button type="button" class="btn-notation" data-open-notation>Dict / Notes <kbd>N</kbd></button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="page-wrap">
+    <div class="paper-grid has-toc">
+      <article class="paper-sheet">
+        <header class="article-header">
+          <h1 class="article-title">Pillar IV · Geometry Processing &amp; Smooth Surfaces</h1>
+          <p class="article-subtitle">
+            Learn how to repair and prepare scanned meshes using <strong>smoothing</strong> (Ch 15), <strong>parameterization</strong> (Ch 16), and <strong>remeshing</strong> (Ch 17). Then study how to model smooth shapes with <strong>parametric curves and NURBS</strong> (Ch 18) and <strong>subdivision surfaces</strong> (Ch 19).
+          </p>
+          <div class="meta-bar">
+            <span>Chapters 15–19</span>
+            <span class="meta-sep">·</span>
+            <span>3 Interactive Labs</span>
+            <span class="meta-sep">·</span>
+            <span>Strict Exam Scope (EXAM_SCOPE.md)</span>
+          </div>
+          <div class="tag-row">
+            <span class="tag tag-accent">Ch 15 Smoothing</span>
+            <span class="tag tag-accent">Ch 16 UV Param</span>
+            <span class="tag tag-sage">Ch 17 Remeshing</span>
+            <span class="tag tag-slate">Ch 18 Bézier / NURBS</span>
+            <span class="tag tag-slate">Ch 19 Subdivision</span>
+          </div>
+        </header>
+
+        <details class="toc-mobile">
+          <summary>Contents</summary>
+          <ul class="toc-list" id="toc-mobile-list" style="margin-top:10px;"></ul>
+        </details>
+
+        <!-- ================================================================
+             CHAPTER 15
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-15">
+          <div class="chapter-kicker">
+            <span>Chapter 15 · Geometry Processing &amp; Smoothing</span>
+            <span>PDF 1–7 · Slides 1–50</span>
+          </div>
+          <h2 id="h-ch15" data-toc-label="Ch 15 · Mesh Smoothing">Ch 15 · Geometry Processing &amp; Smoothing: Laplacian, Taubin, Cotangent &amp; Diffusion</h2>
+          <p class="chapter-thesis">
+            <strong>Digital Geometry Processing</strong> Extension of classical signal processing (low-through filtering, re-sampling, spectrum analysis) in the area of audio, images to irregularly connected polygon grids. This chapter analyzes the grid noise from <strong> signal processing </strong> and <strong> thermal diffusion equations </strong>, facing two core challenges: <strong> Shrinkage </strong> and <strong> the removal of irregular samples </strong>.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Noisy irregular polygon mesh $\mathbf{X}$ (vertices + connectivity)</div>
+            <div class="io-cell"><strong>Core Question</strong> How to remove high-frequency geometric noise without causing model shrinkage or triangle distortion?</div>
+            <div class="io-cell"><strong>Output</strong>Volume-preserving, fair smoothed mesh via Taubin / Cotangent / Implicit flow</div>
+          </div>
+        </section>
+
+        <p>
+          Image pixels are always arranged in a neat two-dimensional grid, but 3D polygon meshes are irregularly sampled—neighborhoods must be found using topological adjacency relationships (such as <a class="xref-pill" href="pillar-1-foundations.html#def-4-3">↗ Def 4.3 Half-Edge</a>). The following table summarizes the comparison between the seven classic tasks of <strong>Geometry Processing</strong> and image processing:
+        </p>
+
+        <div class="table-scroll">
+          <table class="editorial-table">
+            <thead>
+              <tr><th>Task</th><th>Image / Signal Analog</th><th>Polygon Mesh Methods in COMP5411</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Reconstruction</strong></td><td>Sampling / Tomography</td><td>Visual Hull, Voronoi (Power Crust), PDE (Poisson), Iso-surfacing (Marching Cubes)</td></tr>
+              <tr><td><strong>Upsampling</strong></td><td>Bilinear / Bicubic Interp</td><td>Subdivision Surfaces (Ch 19), Bilateral Upsampling</td></tr>
+              <tr><td><strong>Downsampling</strong></td><td>Downscale / Mipmap</td><td>Iterative Simplification / QEM (Ch 12), Variational Shape Approximation</td></tr>
+              <tr><td><strong>Compression</strong></td><td>Huffman / JPEG / MPEG</td><td>Lossy &amp; lossless compression of both geometry &amp; connectivity</td></tr>
+              <tr><td><strong>Resampling</strong></td><td><em>Not needed (regular grid!)</em></td><td>Remeshing (Ch 17) — element quality depends on visualization vs. PDE simulation</td></tr>
+              <tr><td><strong>Filtering</strong></td><td>Blur / Bilateral / Edges</td><td><strong>Smoothing (Ch 15)</strong>: Curvature Flow, Bilateral &amp; Spectral Filters</td></tr>
+              <tr><td><strong>Shape Analysis</strong></td><td>Computer Vision / Detection</td><td>Segmentation, Correspondence, Symmetry Detection, Skeletonization</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="concept-card" id="def-15-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 15.1</span>
+              <span class="concept-name">Discrete Laplacian, Spectral Analysis &amp; Taubin Smoothing</span>
+              <span class="concept-en"> Discrete Laplace, spectral perspective, and Taubin volume-preserving smoothing </span>
+            </div>
+            <span class="concept-source">Ch 15 · Slides 12–37</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>The most intuitive way to smooth out a bumpy line is to move each vertex a small step towards the midpoint of its left or right neighbor. $\lambda$ — This is <strong>Laplacian Smoothing</strong>. But it has a fatal side effect: repeatedly pulling inward on a closed contour will make the overall contour smaller, eventually causing all the fingers of a whole hand to shrink, and the entire object to collapse into a centroid point (<strong>Shrinkage</strong>). Taubin's brilliant solution is an alternating iteration of "contracting and expanding" (<strong>,</strong>): first use a positive step length ($\lambda &gt; 0$) to smooth out the bumps, and then immediately use a slightly larger negative step length ($\mu &lt; 0$) to push outward, compensating for the underestimated low-frequency volume!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>For a mesh vertex $\mathbf{p}_i$ with 1-ring neighborhood $N(i)$, the uniform <span class="term" data-term="laplacian-smoothing">Discrete Laplacian</span> points toward the average of its neighbors, and one smoothing step moves each vertex by fraction $0 &lt; \lambda &lt; 1$:</p>
+                <div class="eq-block" id="eq-15-1">
+                  <div class="eq-top"><span class="eq-id">Eq 15.1 · Uniform Laplacian &amp; Spectral Filtering</span></div>
+                  <div class="eq-math">$$L(\mathbf{p}_i) = \frac{1}{|N(i)|}\sum_{j \in N(i)} \mathbf{p}_j - \mathbf{p}_i, \qquad \mathbf{X}' = (\mathbf{I} + \lambda \mathbf{L})\mathbf{X} = \sum_k (1 - \lambda \kappa_k)\, a_k \mathbf{u}_k$$</div>
+                </div>
+                <p>Because symmetric $\mathbf{L} = \mathbf{U}\mathbf{\Lambda}\mathbf{U}^T$ has real eigenvalues $-\kappa_k \in [-2, 0]$ and orthogonal eigenvectors $\mathbf{u}_k$ acting as the mesh <strong>Fourier basis</strong>, every non-zero frequency ($\kappa_k &gt; 0$) decays at every step (low-pass filter), causing severe <strong>Shrinkage</strong> toward the centroid ($\kappa_0 = 0$). <span class="term" data-term="taubin-smoothing">Taubin Smoothing</span> (1995) remedies shrinkage by alternating a shrink pass ($\lambda &gt; 0$) and an inflation pass ($\mu &lt; 0,\; |\mu| &gt; \lambda$, e.g. $\lambda = 0.33,\; \mu = -0.34$):</p>
+                <div class="eq-block" id="eq-15-2">
+                  <div class="eq-top"><span class="eq-id">Eq 15.2 · Taubin Two-Step Iteration &amp; Transfer Function</span></div>
+                  <div class="eq-math">$$\mathbf{p}_i' = \mathbf{p}_i + \lambda L(\mathbf{p}_i), \quad \mathbf{p}_i'' = \mathbf{p}_i' + \mu L(\mathbf{p}_i') \;\;\Longrightarrow\;\; h(\kappa) = (1 - \lambda\kappa)(1 - \mu\kappa)$$</div>
+                </div>
+                <p>For low frequencies $h(\kappa) \approx 1$ (preserving overall volume even after hundreds of steps), while high-frequency noise is still strongly attenuated.</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  Flat Laplacian moves the vertebrae to a circle of neighbor ' s hysteres, causing severe volume contraction as a low-transform filter decay $\kappa_k&gt;0$ points in the spectrum; Taubin smooth alternately executes contractions ($\lambda&gt;0$) and slightly expands ($\mu&lt;0, |\mu|&gt;\lambda$) to make low-frequency response $h(\kappa)\approx 1$ insulation and still suppress high-frequency noise.</div>
+          </div>
+        </div>
+
+        <figure class="bezel-frame" id="lab-15-1">
+          <div class="bezel-title">Interactive Lab 15-1 · Laplacian Shrinkage vs. Taubin Volume-Preserving Smoothing</div>
+          <div class="bezel-inner">
+            <div id="widget-smoothing"></div>
+          </div>
+        </figure>
+
+        <div class="concept-card" id="def-15-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 15.2</span>
+              <span class="concept-name">Geometry-Aware Weights: Inverse-Distance &amp; Cotangent Laplacian</span>
+              <span class="concept-en"> Geometric Perception Weights: Inverse Distance and Cotangent Laplacian (Curvature Flow) </span>
+            </div>
+            <span class="concept-source">Ch 15 · Slides 38–45</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>When a straight line segment is made with <strong> uneven sampling and </strong> (uneven point density): there is no noise at all, but the Laplacian $L(\mathbf{p}_i)$ is still not zero! This will cause vertices to slide towards the sparse side along the straight line (<strong>Tangential Drift</strong>), and it will severely distort the triangular mesh on the 3D surface. The solution is to use weights that can sense edge lengths and angles, so that the Laplacian <strong> in flat areas is strictly equal to zero (</strong>).</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>To prevent tangential vertex drift on irregularly sampled geometry, replace uniform weights with geometry-aware weights $L(\mathbf{p}_i) = \frac{\sum_{j\in N(i)} w_{ij}(\mathbf{p}_j - \mathbf{p}_i)}{\sum_{j\in N(i)} w_{ij}}$:</p>
+                <ul>
+                  <li><strong>1D Curves — Inverse-Distance Weights</strong>: $w_{ij} = \frac{1}{\|\mathbf{p}_j - \mathbf{p}_i\|}$ turns each difference vector into a unit vector so straight curves satisfy $L(\mathbf{p}_i) = \mathbf{0}$ regardless of point spacing.</li>
+                  <li><strong>Triangle Meshes — <span class="term" data-term="cotangent-weights">Cotangent Weights</span> (Curvature Flow)</strong>:</li>
+                </ul>
+                <div class="eq-block" id="eq-15-3">
+                  <div class="eq-top"><span class="eq-id">Eq 15.3 · Cotangent Laplacian &amp; Mean Curvature Flow</span></div>
+                  <div class="eq-math">$$w_{ij} = \cot\alpha_{ij} + \cot\beta_{ij}, \qquad \frac{1}{2A_i}\sum_{j\in N(i)} w_{ij}(\mathbf{p}_j - \mathbf{p}_i) \approx -2 H\,\hat{\mathbf{n}}_i$$</div>
+                </div>
+                <p>Here $\alpha_{ij}, \beta_{ij}$ are the two angles <em>opposite</em> edge $(i,j)$ in its two incident triangles, and $A_i$ is the vertex area. On any flat region, the cotangent Laplacian is identically $\mathbf{0}$ regardless of sampling irregularity; on curved regions it points along the surface normal with magnitude twice the mean curvature $H$ (<strong>Curvature Flow Smoothing</strong>). <strong>Caveat</strong>: obtuse angles ($\alpha_{ij}+\beta_{ij} &gt; \pi$) can yield <strong>negative weights</strong>!</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>Uniform weights can lead to tangential drift on irregular meshes; curves use inverse distance weights to maintain linearity, while surfaces use tangential weights. $w_{ij}=\cot\alpha_{ij}+\cot\beta_{ij}$ The plane remains invariant and is approximately directed towards the normal direction (with a curvature two times the average curvature, i.e., Curvature Flow); note that obtuse triangles may produce negative weights.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-15-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 15.3</span>
+              <span class="concept-name">Smoothing as Diffusion: Explicit vs. Implicit Integration</span>
+              <span class="concept-en"> Perspective of diffusion equations: explicit and implicit integration </span>
+            </div>
+            <span class="concept-source">Ch 15 · Slides 46–48</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Mesh smoothing can also be seen as "heat spreading on a surface": the high temperature (high-frequency fluctuations) on the spikes spreads outward over time. If we use the Laplacian at the current time step (<strong>Explicit Euler</strong>), a slightly larger step would lead to numerical explosions, making progress very slowly. Instead, using the unknown next time step to construct the equation (<strong>Implicit Euler</strong>), although each step involves solving a sparse linear system, it remains stable regardless of the time step size ($dt$).</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>Modeling smoothing as the heat diffusion PDE $\frac{\partial \mathbf{X}}{\partial t} = \lambda \mathbf{L}\mathbf{X}$ yields two time-integration schemes:</p>
+                <div class="eq-block" id="eq-15-4">
+                  <div class="eq-top"><span class="eq-id">Eq 15.4 · Explicit (Forward Euler) vs. Implicit (Backward Euler) Diffusion</span></div>
+                  <div class="eq-math">$$\text{Explicit:}\;\; \mathbf{X}^{n+1} = (\mathbf{I} + \lambda\, dt\, \mathbf{L})\,\mathbf{X}^n \qquad\Big|\qquad \text{Implicit:}\;\; (\mathbf{I} - \lambda\, dt\, \mathbf{L})\,\mathbf{X}^{n+1} = \mathbf{X}^n$$</div>
+                </div>
+                <ul>
+                  <li><strong>Explicit Integration</strong>: Identical to Taubin's single Laplacian step; fast sparse matrix–vector multiply, <em>but conditionally stable</em> (tiny $dt$ only, needs many iterations).</li>
+                  <li><strong><span class="term" data-term="implicit-smoothing">Implicit Integration</span></strong> (Desbrun et al. 99): Solves a sparse linear system per iteration, <em>but is unconditionally stable</em>, allows large time steps, gives higher accuracy per step, and eliminates the need for an inflation step.</li>
+                </ul>
+                <div class="formal-zh-ref"><strong> In brief: </strong> is modeled as thermal diffusion $\partial\mathbf{X}/\partial t=\lambda\mathbf{L}\mathbf{X}$. Explicit forward Euler performs matrix multiplication per step, but is conditionally stable and has a very small step size. Implicit backward Euler solves sparse linear equations per step, resulting in unconditional stability, a large time step, and no need for inflation steps.</div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 16
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-16">
+          <div class="chapter-kicker">
+            <span>Chapter 16 · Mesh Parameterization</span>
+            <span>PDF 1–7 · Slides 1–40</span>
+          </div>
+          <h2 id="h-ch16" data-toc-label="Ch 16 · Parameterization">Ch 16 · Mesh Parameterization: Linear UV Unwrapping, Weights &amp; Multi-Chart Atlases</h2>
+          <p class="chapter-thesis">
+            In Ch 09, when dealing with textures, we assume that each vertex inherently carries $(u,v)$ Coordinates - Where do they come from?<strong>Mesh Parameterization</strong> It is the process of laying a 3D surface flat on a 2D plane (or sphere), establishing a one-to-one correspondence of addresses, allowing 2D texture rendering, re-meshing, and shape deformation to be transferred back to the 3D surface.<em>According to Ch 16 §16.3, and <code>EXAM_SCOPE.md</code>This course only covers the linear parametric method; nonlinear solvers will not be tested.</em>
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>3D surface mesh (disk-topology patch or closed mesh)</div>
+            <div class="io-cell"><strong>Core Question</strong> How to solve the overlapping, low-vertical 3D $\leftrightarrow$ 2D binary UV coordinates?</div>
+            <div class="io-cell"><strong>Output</strong>Bijective 2D UV parameterization, packed UV Atlas, or spherical map</div>
+          </div>
+        </section>
+
+        <div class="concept-card" id="def-16-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 16.1</span>
+              <span class="concept-name">Parameterization Properties (Conformal / Equiareal / Isometric) &amp; Bijectivity</span>
+              <span class="concept-en"> Parametric conformality properties and surjection requirements </span>
+            </div>
+            <span class="concept-source">Ch 16 · Slides 2–14</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Anyone who's played with orange skin knows that it's impossible to do both by crushing a curved ball into a plane, either stretching a certain corner (changed area), or twisting the squares (changed angles), and holding the bottom line: <strong> There must be no triangles folded together in 2D [Non-Bijiv] </strong>, otherwise the two faces on the 3D model that can't have eight poles will have the same stickers on their faces!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><span class="term" data-term="mesh-parameterization">Mesh Parameterization</span> (UV mapping / unfolding) computes a <strong>Bijective</strong> (1-to-1, no flipped/overlapping 2D triangles) mapping between a 3D surface and a 2D domain (enabling texture mapping and parameterization-based remeshing via barycentric pullback). Ideal distortion-free properties are:</p>
+                <ul>
+                  <li><strong>Conformal (Angle-Preserving)</strong>: Intersecting curves maintain identical angles in 3D and 2D.</li>
+                  <li><strong>Equiareal (Area-Preserving)</strong>: Every surface patch maps to the same area in 2D.</li>
+                  <li><strong>Isometric (Length-Preserving)</strong>: Arc lengths are preserved ($\text{Isometric} \iff \text{Conformal} + \text{Equiareal}$). Globally impossible for curved surfaces like spheres, forcing a distortion tradeoff.</li>
+                </ul>
+                <div class="formal-zh-ref"><strong> In brief: </strong> The grid-based parametric method seeks a bijective mapping between 3D surfaces and 2D domains; ideal properties include conformal, equiareal, and isometric (Conformal + Equiareal). Curved surfaces cannot be globally equidistantly unfolded.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-16-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 16.2</span>
+              <span class="concept-name">Linear Disk-Topology Parameterization: Uniform, Harmonic &amp; Mean-Value Weights</span>
+              <span class="concept-en"> Disc topological linear parametrization: the three major weight methods </span>
+            </div>
+            <span class="concept-source">Ch 16 · Slides 15–27 · Linear Only</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>For a "disk topology" grid with only one outer boundary, linear parametrization requires only two elegant steps: (1) First, fix the 3D outer boundary on the 2D circle according to the ratio of each segment's length; (2) Imagine each internal edge as a spring, where each internal vertex falls at the weighted average position of its neighbors—all internal points can be solved as a decoupled sparse linear equation system $\mathbf{W}\mathbf{x}=\mathbf{b}_x,\; \mathbf{W}\mathbf{y}=\mathbf{b}_y$. The choice of spring weights determines whether there will be flips and overlaps, as well as the extent of angular distortion.</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><strong>Stage 1 (Boundary Mapping)</strong>: Map the boundary loop $b_0, \dots, b_{m-1}$ (edge lengths $\ell_i = \|b_{i+1}-b_i\|$, total length $L = \sum \ell_i$) onto a convex circle of radius $r$ proportional to chord lengths:</p>
+                <div class="eq-block" id="eq-16-1">
+                  <div class="eq-top"><span class="eq-id">Eq 16.1 · Chord-Length Convex Boundary Mapping</span></div>
+                  <div class="eq-math">$$\theta_i = 2\pi \frac{\ell_i}{L}, \qquad \phi_i = \sum_{j=0}^{i} \theta_j, \qquad \mathbf{u}(b_i) = r\,(\cos\phi_i,\; \sin\phi_i)$$</div>
+                </div>
+                <p><strong>Stage 2 (Interior Linear System)</strong>: Require each interior vertex $\mathbf{u}_i$ to satisfy $\bigl(\sum_{j\in N(i)} w_{ij}\bigr)\mathbf{u}_i = \sum_{j\in N(i)} w_{ij}\mathbf{u}_j$, yielding decoupled sparse systems $\mathbf{W}\mathbf{x}=\mathbf{b}_x,\; \mathbf{W}\mathbf{y}=\mathbf{b}_y$ under three classic linear weighting schemes:</p>
+                <div class="eq-block" id="eq-16-2">
+                  <div class="eq-top"><span class="eq-id">Eq 16.2 · Harmonic (Cotangent) vs. Mean-Value Weights</span></div>
+                  <div class="eq-math">$$w_{ij}^{\text{Harmonic}} = \cot\alpha_{ij} + \cot\beta_{ij} \qquad\Big|\qquad w_{ij}^{\text{Mean-Value}} = \frac{\tan(\gamma_{ij}/2) + \tan(\delta_{ij}/2)}{\|\mathbf{p}_j - \mathbf{p}_i\|}$$</div>
+                </div>
+                <p>where $\alpha_{ij}, \beta_{ij}$ are angles <em>opposite</em> edge $(i,j)$, whereas $\gamma_{ij}, \delta_{ij}$ are angles <em>incident at vertex $i$</em> adjacent to edge $(i,j)$.</p>
+                <div class="formal-zh-ref"><strong> In brief: </strong> The disk topological linear parametrization first maps the boundary proportionally to the chord length onto a convex circumference, and then solves the sparse linear system for the internal vertices. $\mathbf{W}\mathbf{x}=\mathbf{b}_x,\mathbf{W}\mathbf{y}=\mathbf{b}_y$ The three types of weights—uniform, harmonic (cotangent), and Mean-Value—each have their advantages and disadvantages in terms of bijectivity and angle preservation.</div>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="editorial-table">
+            <thead>
+              <tr><th>Linear Method</th><th>Weights $w_{ij}$</th><th>Bijectivity (No Flips)?</th><th>Geometric Distortion</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Uniform Weights</strong> (Tutte 63)</td>
+                <td>$w_{ij} = 1$ (simple centroid)</td>
+                <td><strong>Always Bijective</strong> (convex boundary + positive weights)</td>
+                <td>Highest distortion — completely ignores 3D edge lengths &amp; angles</td>
+              </tr>
+              <tr>
+                <td><strong>2. Harmonic / Cotangent</strong></td>
+                <td>$\cot\alpha_{ij} + \cot\beta_{ij}$</td>
+                <td>May overlap on obtuse angles — <strong>Guaranteed Bijective iff 3D mesh is Delaunay</strong> ($\alpha_{ij}+\beta_{ij}\le 180^\circ \implies w_{ij}\ge 0$)</td>
+                <td>Best angle preservation (approximately <strong>Conformal</strong>)</td>
+              </tr>
+              <tr>
+                <td><strong>3. Mean-Value</strong> (Floater 03)</td>
+                <td>$\frac{\tan(\gamma_{ij}/2)+\tan(\delta_{ij}/2)}{\|\mathbf{p}_j-\mathbf{p}_i\|}$</td>
+                <td><strong>Always Bijective</strong> (weights strictly positive inside convex polygons)</td>
+                <td>Angle-preserving, though sometimes slightly more angular distortion than Harmonic</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="concept-card" id="def-16-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 16.3</span>
+              <span class="concept-name">Free-Boundary (Virtual Boundary), Closed-Mesh Atlases &amp; Spherical Parameterization</span>
+              <span class="concept-en"> Virtual Free Boundaries, Closed Grid Multi-Partitions, and Spherical Parametric Geometry </span>
+            </div>
+            <span class="concept-source">Ch 16 · Slides 28–39</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Forcing a 3D boundary that is originally concave like a five-point star into a circular frame will inevitably distort the edges beyond recognition; whereas a closed rabbit statue has no boundaries and must be cut out before being flattened—or perhaps not be flattened at all, but directly mapped onto a sphere with the same topology!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+                  <li><strong>Free-Boundary via Virtual Boundary</strong> (Lee et al. 02): When the 3D boundary is strongly non-convex, append 1+ rings of <strong>virtual triangles</strong> around the original boundary in 3D, map the outer <em>virtual boundary</em> to a fixed convex polygon, and solve using Mean-Value weights. The original boundary vertices become unconstrained interior unknowns, drastically reducing distortion.</li>
+                  <li><strong>Closed Meshes (Seam Cutting)</strong>: Closed surfaces have no boundary and must be cut open by duplicating vertices along seam edges and re-indexing triangles on one side (introducing seam discontinuities):
+                    <ul>
+                      <li><em>Single Cut</em>: Minimum Spanning Tree (MST) through high-curvature vertices (short &amp; acyclic).</li>
+                      <li><em>Multi-Chart Atlas (3 Stages — Industry Standard)</em>: (1) <strong>Chartification</strong> (curvature/skeleton segmentation into disk-topology charts) $\to$ (2) <strong>Parameterization</strong> (ideally free-boundary per chart) $\to$ (3) <strong>Packing</strong> (arrange charts into one UV Atlas minimizing wasted area and overlaps). Modern methods (<strong>OptCuts / Autocuts</strong>) jointly optimize seams and distortion.</li>
+                    </ul>
+                  </li>
+                  <li><strong>Spherical Parameterization</strong>: Maps genus-0 closed meshes seamlessly onto a unit sphere (zero cuts/seams), ideal for landmark-aligned <strong>Shape Correspondence &amp; Morphing</strong> (align spheres via landmarks, overlay closest points).</li>
+                </ul>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  Add a virtual boundary ring to liberate real boundaries to achieve a low distortion of free borders; closed grids need to copy cuttings at the top (single MST cut-off or Charmatization Parametication  ⁇  Packing three-stage multi-drawn packaging, or joint OptCuts/Autocuts optimization); zero-deficit closed grids can be seamlessly mapd to the face for shape-to-form.</div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 17
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-17">
+          <div class="chapter-kicker">
+            <span>Chapter 17 · Remeshing</span>
+            <span>PDF 1–6 · Slides 1–24</span>
+          </div>
+          <h2 id="h-ch17" data-toc-label="Ch 17 · Remeshing">Ch 17 · Remeshing: Quality Criteria, Delaunay/CVD &amp; Isotropic Remeshing</h2>
+          <p class="chapter-thesis">
+            3D scanners and <a class="xref-pill" href="pillar-1-foundations.html#def-4-1">↗ Marching Cubes</a> output raw meshes that are blindly oversampled and filled with needle-like, slender triangles; while fabric tearing or elastoplastic simulation deformations may cause the cells to skew and flip after a few frames. <strong>Remeshing</strong> uses higher-quality new connections and new sampling points to reconstruct the same surface.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Oversampled raw mesh or deformed simulation mesh</div>
+            <div class="io-cell"><strong>Core Question</strong> What is a "good grid"? How to transform a poor grid into a symmetrical grid on a 2D parametric domain or a direct 3D surface?</div>
+            <div class="io-cell"><strong>Output</strong>High-roundness, regular-valence, feature-preserving target mesh</div>
+          </div>
+        </section>
+
+        <div class="concept-card" id="def-17-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 17.1</span>
+              <span class="concept-name">Triangle vs. Quad Elements, 3 Quality Criteria &amp; Param-Based Remeshing</span>
+              <span class="concept-en"> Comparison of triangles and quadrilaterals, three major quality criteria, and parameter domains for re-gridding </span>
+            </div>
+            <span class="concept-source">Ch 17 · Slides 2–15</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>The rendering pipeline favors triangles (since three points must be coplanar, and hardware centroidal interpolation is very fast), but physical simulation, main curvature alignment, and Catmull–Clark splines prefer quadrilaterals—even those that stretch into long rectangles still maintain four 90° right angles, unlike slender triangles that inevitably result in numerically catastrophic sharp corners! Good meshes are scored in three dimensions: <strong> shape (roundness), </strong> and <strong> sampling (uniform/adaptive), </strong> and <strong> regularity (number of vertices), and </strong> vertex degree.</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><strong>Global vs. Local Remeshing</strong>: Raw scan / Marching Cubes meshes are remeshed <em>globally</em> from scratch; deforming simulation meshes (plasticity/fracture) are remeshed <em>locally</em> and greedily only where elements degrade. <strong>Element Conversion</strong>: split a quad into 2 or 4 triangles via diagonals; split a triangle into 3 quads by connecting its centroid to all three edge midpoints. Three <strong>Mesh Quality Criteria</strong>:</p>
+                <ol>
+                  <li><strong>Shape (Isotropic vs. Anisotropic)</strong>: Isotropic triangles resemble equilateral triangles (favored in FEM), measured by <strong>Roundness</strong>:
+                    <div class="eq-block" id="eq-17-1">
+                  <div class="eq-top"><span class="eq-id">Eq 17.1 · Triangle Roundness (Circumradius / Shortest Edge)</span></div>
+                  <div class="eq-math">$$\rho = \frac{R}{\ell_{\min}}, \qquad \rho_{\text{norm}} = \frac{\sqrt{3}\, R}{\ell_{\min}} \ge 1 \quad (=1 \text{ for equilateral})$$</div>
+                </div>
+                  </li>
+                  <li><strong>Sampling (Uniform vs. Adaptive)</strong>: Adaptive assigns smaller elements to high-curvature areas and larger ones to flat regions.</li>
+                  <li><strong>Regularity</strong>: Ideal triangle vertex valence (degree) is <strong>6</strong> (interior) and <strong>4</strong> (boundary) with near-equal edge lengths.</li>
+                </ol>
+                <p><strong>Parameterization-Based Remeshing</strong>: Unfold to 2D (<a class="xref-pill" href="#def-16-2">↗ Def 16.2</a>) $\to$ optimize 2D points via <strong>Centroidal Voronoi Diagram (CVD)</strong> (iteratively compute Voronoi cells and move each point $\mathbf{p}_i$ to its cell centroid $\mathbf{c}_i$) $\to$ build its dual <strong>Delaunay Triangulation</strong> (empty circumcircle property = maximizes minimum angle!) $\to$ lift back to 3D via barycentric coordinates.</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  The triangle co-existes and plugs are fast, and the quadrilaterals are pro-PDE, subdivided and nonisotropic dots do not produce angles; grid quality is measured by shape circle $\rho=R/\ell_{\min}$, flat/adaptation sampling and rules (internal points 6 / boundary 4). The parameter domain re-grids 2D mass Voronoi figure (CVD) and the Delaunay triangulation of the smallest angle to the maximum 3D.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-17-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 17.2</span>
+              <span class="concept-name">Surface-Based Isotropic Remeshing (4-Step Loop, Thresholds &amp; Safety Rules)</span>
+              <span class="concept-en"> Surface isotropic heavy grid four-step cycle and legitimacy check </span>
+            </div>
+            <span class="concept-source">Ch 17 · Slides 16–23</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Why go to such lengths to expand UVs? <strong>Isotropic Remeshing</strong> (Botsch &amp; Kobbelt 04) simply perform four steps of fine-tuning on the 3D surface: split long edges, shorten short edges, flip edges with curvature, and finally evenly distribute vertices within the <strong> cutting plane </strong> (remove normal components, never squash the model!).</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>Given target edge length $L$, <span class="term" data-term="isotropic-remeshing">Isotropic Remeshing</span> iterates four local operators directly in 3D:</p>
+                <ol>
+                  <li><strong>Split</strong> all edges longer than $L_{\max} = \frac{4}{3}L$ (derived by equating length error before and after halving: $L_{\max} - L = L - \frac{1}{2}L_{\max}$).</li>
+                  <li><strong>Collapse</strong> all edges shorter than $L_{\min} = \frac{4}{5}L$ (derived from typical post-collapse neighbor lengthening to $\frac{3}{2}\ell$: $L - L_{\min} = \frac{3}{2}L_{\min} - L$).</li>
+                  <li><strong>Flip</strong> edges whenever flipping reduces total squared deviation from optimal valence ($6$ interior, $4$ boundary)—e.g., $(7,7,5,5)\to(6,6,6,6)$ accepted, $(5,5,6,6)\to(4,4,7,7)$ rejected—or flips non-Delaunay edges ($\alpha + \beta &gt; \pi$).</li>
+                  <li><strong>Tangential Centering</strong>: Remove the normal component of the Laplacian so vertices redistribute smoothly <em>without shrinking geometry</em>:
+                    <div class="eq-block" id="eq-17-2">
+                  <div class="eq-top"><span class="eq-id">Eq 17.2 · Optimal Length Thresholds &amp; Tangential Centering</span></div>
+                  <div class="eq-math">$$L_{\min} = \frac{4}{5}L, \quad L_{\max} = \frac{4}{3}L, \qquad \mathbf{p}_i \leftarrow \mathbf{p}_i + \lambda\,\bigl(\mathbf{I} - \hat{\mathbf{n}}_i \hat{\mathbf{n}}_i^T\bigr)\, L(\mathbf{p}_i)$$</div>
+                </div>
+                  </li>
+                </ol>
+                <p><strong>Illegal Operation Guards</strong>: (a) <em>Illegal Edge Collapse</em>: reject if any incident triangle $ijk$ flips against its neighbor $kjl$ across edge $jk$ ($\mathbf{N}_{ijk}\cdot\mathbf{N}_{kjl} &lt; 0$, i.e. $&gt;90^\circ$ fold); (b) <em>Illegal Edge Flip</em>: reject if the two adjacent triangles do <em>not</em> form a convex quad (verified by checking no projected 4th vertex falls inside the triangle of the other 3). <strong>Feature Preservation (4 Rules)</strong>: never flip feature edges; collapse only <em>along</em> feature curves (never collapse off-feature vertex onto a feature); project feature vertices back to feature curves; never touch corner vertices.</p>
+                <div class="formal-zh-ref"><strong> In brief: </strong> Homogeneous re-gridding cycles include Split ($&gt;\frac{4}{3}L$), Collapse ($&lt;\frac{4}{5}L$), Flip (to the optimal degree 6/4 or Delaunay approximation), and tangential Laplace centering. Negative values are blocked using normal dot products for flip collapse, and convex quadrilaterals are detected to prevent illegal flips. The crease and vertices are preserved using four characteristic rules.</div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 18
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-18">
+          <div class="chapter-kicker">
+            <span>Chapter 18 · Parametric Curves &amp; Surfaces</span>
+            <span>PDF 1–11 · Slides 1–53</span>
+          </div>
+          <h2 id="h-ch18" data-toc-label="Ch 18 · Parametric Curves">Ch 18 · Parametric Curves &amp; Surfaces: Bézier, Continuity, B-Splines &amp; NURBS</h2>
+          <p class="chapter-thesis">
+            The polygonal grid uses a flat, small piece of cortex, which is always elastic, while the industrial CAD, vector font and car design require <strong> strict smooth resolution expression </strong> at any resolution. This chapter moves from the Bernstein base to the Bézier, $C^k/G^k$ consecutive, partly controlable B-Spline, until the large <strong>NURBS</strong> and tensor profile.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Geometric control points $\mathbf{P}_i$, optional weights $w_i$ &amp; knot vector</div>
+            <div class="io-cell"><strong>Core Question</strong> How to define analytical smooth curves and surfaces using intuitive control points, while taking into account local control, high-order continuity, and precise arcs?</div>
+            <div class="io-cell"><strong>Output</strong>Evaluated smooth curves $Q(u)$ &amp; tensor-product patches $S(u,v)$</div>
+          </div>
+        </section>
+
+        <p>
+          Although the Power Basis $Q(u) = \sum_{k=0}^n c_k u^k$ can be evaluated using the Horner rule within $O(n)$ and is infinitely differentiable, the coefficients $c_k$ lack any geometric intuition. Changing a single number can completely disrupt the entire curve. By replacing the base function with a <strong>Bernstein Basis</strong> that has geometric weights, everything becomes much clearer!
+        </p>
+
+        <div class="concept-card" id="def-18-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 18.1</span>
+              <span class="concept-name">Bernstein Basis, Bézier Curves &amp; de Casteljau Algorithm</span>
+              <span class="concept-en"> Bernstein basis, Bézier curves, and De Castelli recurrence </span>
+            </div>
+            <span class="concept-source">Ch 18 · Slides 4–18</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p><strong>Bézier Curve</strong> Like a zipper: When the parameter $u$ goes from $0$ to $1$, each control point $\mathbf{P}_i$ is pulling $B_{i,n}(u)$ with a non-negative and constant weight $1$ lightly curve. And <strong> de Casteljau algorithm </strong> does not even count any high beams -- just keep pressing $u:(1-u)$ on the adjacent line to do linear interpolation to the last remaining point, which is $Q(u)$, and the edge along the road is precisely the control polygon of the left and right two subcurves!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>A degree-$n$ <span class="term" data-term="bezier-curve">Bézier Curve</span> blends $n+1$ control points $\mathbf{P}_0, \dots, \mathbf{P}_n$ with the <strong>Bernstein Basis Polynomials</strong> (which satisfy <em>Non-Negativity</em> $B_{i,n}(u) \ge 0$, <em>Partition of Unity</em> $\sum B_{i,n}(u)=1$, and <em>Symmetry</em> $B_{i,n}(u)=B_{n-i,n}(1-u)$):</p>
+                <div class="eq-block" id="eq-18-1">
+                  <div class="eq-top"><span class="eq-id">Eq 18.1 · Bézier Curve &amp; Endpoint Tangents</span></div>
+                  <div class="eq-math">$$Q(u) = \sum_{i=0}^{n} B_{i,n}(u)\,\mathbf{P}_i, \quad B_{i,n}(u) = \binom{n}{i} u^i (1-u)^{n-i}, \qquad Q'(0) = n(\mathbf{P}_1 - \mathbf{P}_0), \;\; Q'(1) = n(\mathbf{P}_n - \mathbf{P}_{n-1})$$</div>
+                </div>
+                <p><strong>Five Exam Properties</strong>: (1) <em>Endpoint Interpolation</em> ($Q(0)=\mathbf{P}_0,\; Q(1)=\mathbf{P}_n$); (2) <em>Endpoint Tangents</em> tangent to first/last control edges; (3) <em>Convex Hull</em> (entire curve lies inside convex hull of control points $\to$ fast culling/intersection); (4) <em>Affine Invariance</em> (transform control points directly—<strong>NOT projectively invariant!</strong>); (5) <em>Variation Diminishing</em> (any straight line crosses curve no more times than its control polygon).</p>
+                <p><strong><span class="term" data-term="de-casteljau">de Casteljau's Algorithm</span></strong> evaluates $Q(u)$ stably in $\frac{n(n+1)}{2}$ lerps via:</p>
+                <div class="eq-block" id="eq-18-2">
+                  <div class="eq-top"><span class="eq-id">Eq 18.2 · de Casteljau Recursive Interpolation &amp; Curve Splitting</span></div>
+                  <div class="eq-math">$$\mathbf{P}_i^{(r)}(u) = (1-u)\,\mathbf{P}_i^{(r-1)}(u) + u\,\mathbf{P}_{i+1}^{(r-1)}(u), \quad r = 1\dots n, \qquad Q(u) = \mathbf{P}_0^{(n)}(u)$$</div>
+                </div>
+                <p>Side effect: $(\mathbf{P}_0^{(0)}, \mathbf{P}_0^{(1)}, \dots, \mathbf{P}_0^{(n)})$ and $(\mathbf{P}_0^{(n)}, \mathbf{P}_1^{(n-1)}, \dots, \mathbf{P}_n^{(0)})$ are the exact control polygons of the split left and right sub-curves (enabling adaptive recursive flattening for display &amp; intersection).</p>
+                <div class="formal-zh-ref"><strong> In brief: The </strong> Bézier curve is a Bernstein polynomial that combines control points with non-negative coefficients. It has five properties: endpoint interpolation, tangency of the start and end points, convex hull property, affine invariance (non-projection invariance), and reduction of variation. The de Casteljau recurrence for linear interpolation is numerically stable, and the left and right subpolygons are automatically split for adaptive rendering and intersection calculation.</div>
+          </div>
+        </div>
+
+        <figure class="bezel-frame" id="lab-18-1">
+          <div class="bezel-title">Interactive Lab 18-1 · Cubic Bézier &amp; de Casteljau Recursive Lerp / Curve-Splitting</div>
+          <div class="bezel-inner">
+            <div id="widget-bezier"></div>
+          </div>
+        </figure>
+
+        <div class="concept-card" id="def-18-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 18.2</span>
+              <span class="concept-name">Piecewise Continuity ($C^k$ vs. $G^k$) &amp; de Boor $C^2$ Construction</span>
+              <span class="concept-en"> Parameter continuity, geometric continuity, and de Boor construction </span>
+            </div>
+            <span class="concept-source">Ch 18 · Slides 19–33</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>A single high bar Bézier creates a violent shock and pulls all over its body, and the actual project (Illustractor / SVG / font) links the head of Bézier three times. If $u$ imagines time, $C^1$ requires strict equal speed and direction across the interface <strong> </strong> (the handle must be equal); if only static shapes are not broken, <strong>$G^1$</strong> requires a line-to-line alignment (three points of line, hand handles can be stretched freely)!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>Joining cubic segment $\mathbf{V}_0\dots\mathbf{V}_3$ to $\mathbf{W}_0\dots\mathbf{W}_3$ imposes nested <span class="term" data-term="continuity-ck-gk">Parametric Continuity ($C^k$)</span> vs. arc-length <strong>Geometric Continuity ($G^k$)</strong> constraints:</p>
+                <div class="eq-block" id="eq-18-3">
+                  <div class="eq-top"><span class="eq-id">Eq 18.3 · Cubic Joint Conditions ($C^0, C^1, C^2$ vs. $G^1, G^2$)</span></div>
+                  <div class="eq-math">$$C^0:\; \mathbf{W}_0 = \mathbf{V}_3 \qquad|\qquad C^1:\; \mathbf{W}_1 = 2\mathbf{V}_3 - \mathbf{V}_2 \qquad|\qquad C^2:\; \mathbf{W}_2 = 4\mathbf{V}_3 - 4\mathbf{V}_2 + \mathbf{V}_1$$
+                  $$G^1:\; Q_j'(1) = \lambda\, Q_{j+1}'(0)\;(\lambda&gt;0,\text{ collinear}) \qquad|\qquad G^2:\; \kappa = \frac{|Q' \times Q''|}{|Q'|^3}\text{ matches}$$</div>
+                </div>
+                <p>Every $C^n$ curve is $G^n$, but the converse is false ($G^n$ is weaker, depending only on shape, not speed). Because $C^2$ leaves zero free parameters for $\mathbf{W}_2$, interactive $C^2$ Bézier splines are instead parameterized by <strong>de Boor Points</strong> $\mathbf{B}_0,\dots,\mathbf{B}_m$: place inner points at $\frac{1}{3},\frac{2}{3}$ along $(\mathbf{B}_j,\mathbf{B}_{j+1})$ and set joints to $\mathbf{V}_{3j+3} = \frac{1}{6}\mathbf{B}_j + \frac{4}{6}\mathbf{B}_{j+1} + \frac{1}{6}\mathbf{B}_{j+2}$ (automatically $C^2$ everywhere; repeat $\mathbf{B}_0$ and $\mathbf{B}_m$ three times to interpolate endpoints).</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  Three-part connection places $C^1$ require $\mathbf{V}_2,\mathbf{V}_3,\mathbf{W}_1$ common line and equidistance, $C^2$ completely locked to death $\mathbf{W}_2$; Geometric continuum $G^1/G^2$ requires only that it be consistent with curvature ($C^n \Rightarrow G^n$, which is not valid). The structure of the de Boor point by $1/3, 2/3$ and $1/6, 4/6, 1/6$ automatically guarantees the global $C^2$.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-18-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 18.3</span>
+              <span class="concept-name">Uniform Cubic B-Splines vs. Bézier Curves</span>
+              <span class="concept-en"> Uniform cubic B-spline vs. Bézier curves </span>
+            </div>
+            <span class="concept-source">Ch 18 · Slides 40–44</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>The technique above that automatically generates the $C^2$ curve from the de Boor point gets <strong>Uniform Cubic B-Spline</strong> straight into the base function itself. It gives designers two dreamable superpowers: <strong> drags any control point and affects the surrounding four-part curves at most </strong>, and always automatically keeps $C^2$ smooth -- the price is the curve defaulting on "passing through the control point" without going through it.</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>Each segment $j$ of a <span class="term" data-term="b-spline">Uniform Cubic B-Spline</span> blends 4 consecutive control points $\mathbf{B}_j,\dots,\mathbf{B}_{j+3}$ using four non-negative, partition-of-unity basis functions:</p>
+                <div class="eq-block" id="eq-18-4">
+                  <div class="eq-top"><span class="eq-id">Eq 18.4 · Uniform Cubic B-Spline Matrix Form</span></div>
+                  <div class="eq-math">$$Q_j(u) = \frac{1}{6}\begin{bmatrix} u^3 & u^2 & u & 1 \end{bmatrix} \begin{bmatrix} -1 & 3 & -3 & 1 \\ 3 & -6 & 3 & 0 \\ -3 & 0 & 3 & 0 \\ 1 & 4 & 1 & 0 \end{bmatrix} \begin{bmatrix} \mathbf{B}_j \\ \mathbf{B}_{j+1} \\ \mathbf{B}_{j+2} \\ \mathbf{B}_{j+3} \end{bmatrix}, \qquad u \in [0,1]$$</div>
+                </div>
+                <p><strong>Core Tradeoff vs. Bézier</strong>: B-splines give <strong>Local Control</strong> (moving $\mathbf{B}_i$ affects at most 4 segments) and <strong>Automatic $C^2$ Continuity</strong>, but are <strong>Approximating</strong> (weight at knot is $4/6$, not $1$). Repeating a knot value $2\times$ drops continuity to $C^1$; repeating $3\times$ drops it to $C^0$ and forces the curve to <em>interpolate</em> that control point.</p>
+                <div class="formal-zh-ref"><strong> In brief: </strong> Uniform cubic B-Spline uses only 4 adjacent control points per segment, providing local control and automatic $C^2$ continuity. However, it defaults to approximation rather than interpolation (unless the node is repeated twice or $C^1$, repeated three times or $C^0$ forced through control points).</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-18-4">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 18.4</span>
+              <span class="concept-name">Rational Bézier, NURBS &amp; Tensor Product Surfaces</span>
+              <span class="concept-en"> Rational Bézier, NURBS, and tensor product surfaces </span>
+            </div>
+            <span class="concept-source">Ch 18 · Slides 34–39, 45–52</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>No matter how high the multiple curves, <strong> will never be able to draw a perfect arc with precision </strong>! The weight assigned to each control point $w_i$ in 4D space in 4D space is then projected back to 3D, which is the multiform ratio - <strong>Rational Curves</strong>: not only can you draw the circle and all conic curves with precision, but you can also unlock the <strong> lens projection constant </strong>. Combine a rational, non-equitable node with B-Spline, which is the <strong>NURBS</strong> that unites the CAD industry. Finally, weave the two curves along $u,v$ directions into a web, and get tonsor detail.</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><strong>Rational Bézier &amp; <span class="term" data-term="nurbs">NURBS</span></strong> (Non-Uniform Rational B-Splines) assign positive weights $w_i &gt; 0$ (larger $w_i$ pulls the curve toward $\mathbf{P}_i$), equivalent to lifting to 4D homogeneous points $\tilde{\mathbf{P}}_i = (w_i x_i, w_i y_i, w_i z_i, w_i)$ and dividing by $w$—granting <strong>Projective Invariance</strong> and exact representation of all <strong>Conic Sections</strong> (e.g., an exact quarter-circle of radius $r$ uses quadratic control points $(r,0),(r,r),(0,r)$ with $w_0=w_2=1,\; w_1 = 1/\sqrt{2}$):</p>
+                <div class="eq-block" id="eq-18-5">
+                  <div class="eq-top"><span class="eq-id">Eq 18.5 · NURBS Curve &amp; Cox–de Boor Basis over Knot Vector $\mathbf{t}$</span></div>
+                  <div class="eq-math">$$Q(u) = \frac{\sum_i w_i N_{i,k}(u)\,\mathbf{P}_i}{\sum_i w_i N_{i,k}(u)}, \qquad N_{i,k}(u) = \frac{u - t_i}{t_{i+k-1}-t_i}N_{i,k-1}(u) + \frac{t_{i+k}-u}{t_{i+k}-t_{i+1}}N_{i+1,k-1}(u)$$</div>
+                </div>
+                <p>Here $k$ is the order (degree $k-1$; cubic $k=4$), with base $N_{i,1}(u)=1$ on $[t_i,t_{i+1})$ else $0$. Inserting knots adds local detail; repeating a knot $k-1$ times forces interpolation; a <em>clamped</em> knot vector repeats both ends $k$ times to interpolate $\mathbf{P}_0,\mathbf{P}_n$. NURBS unify Bézier, B-spline, and all conics.</p>
+                <p><strong><span class="term" data-term="tensor-product-surface">Tensor Product Surfaces</span></strong> sweep one basis along $u$ and another along $v$ over an $M\times N$ control grid:</p>
+                <div class="eq-block" id="eq-18-6">
+                  <div class="eq-top"><span class="eq-id">Eq 18.6 · Tensor Product Surface &amp; Analytic Normal</span></div>
+                  <div class="eq-math">$$S(u,v) = \sum_{i=0}^{m}\sum_{j=0}^{n} f_i(u)\, g_j(v)\,\mathbf{P}_{ij}, \qquad \hat{\mathbf{n}}(u,v) = \frac{\mathbf{S}_u \times \mathbf{S}_v}{\|\mathbf{S}_u \times \mathbf{S}_v\|}$$</div>
+                </div>
+                <p>A bi-cubic Bézier patch uses $4\times 4=16$ control points, interpolates its 4 corners, has cubic Bézier boundaries, and achieves cross-patch $G^1$ ($C^1$) iff the boundary row and adjacent interior rows are collinear (and equally spaced). <strong>Fatal Limitation</strong>: Rigid rectangular $M\times N$ topology forces <em>exactly 4 patches around every interior vertex</em>, making seamless modeling of arbitrary character topology extremely difficult!</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  Rational curves borrowing subweights $w_i$ achieve projectivity constant and precise conic curves (e. g. $w_1=1/\sqrt{2}$ draw an accurate quarter round); NUBBS combines non-equitable nodes vectors with rational B-Spline harmonizes all deconstructing curves. tensor profile curves (e. g. $4\times 4$ double-three times Bézier) method obtains from $\mathbf{S}_u\times\mathbf{S}_v$ normarization, but is limited by a rigid rectangular grid (the inner dots must be rounded to 4 slices), resulting in Ch19 subdivision surface.</div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 19
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-19">
+          <div class="chapter-kicker">
+            <span>Chapter 19 · Subdivision Surfaces</span>
+            <span>PDF 1–8 · Slides 1–36</span>
+          </div>
+          <h2 id="h-ch19" data-toc-label="Ch 19 · Subdivision Surfaces">Ch 19 · Subdivision Surfaces: Chaikin, Catmull–Clark, Loop, $\sqrt{3}$ &amp; Creases</h2>
+          <p class="chapter-thesis">
+            1997 Pixar Short Film <em>Geri's Game</em> Ending the dominance of NURBS in character animation: Instead of painstakingly piecing together rectangular pieces for a character's face, it's better for artists to directly sculpt a...<strong>Rough Polygon Mesh with Arbitrary Topology</strong>, and then hand it over to the repeatedly split + average <strong>Subdivision Surfaces</strong> Automatically converge to a smooth finite surface (with multiple LOD levels)!
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Coarse base control mesh of <em>arbitrary</em> topology + optional crease sharpness</div>
+            <div class="io-cell"><strong>Core Question</strong> How can the $C^2/C^1$ smooth side and precision be derived from a partial weighting rule on an arbitrary pedestal grid?</div>
+            <div class="io-cell"><strong>Output</strong>Smooth limit surface (geometry actually refined, smooth silhouettes!)</div>
+          </div>
+        </section>
+
+        <p>
+          Please remember a key distinction: <strong> Subdivision is not the visual smoothing technique used in Gouraud/Phong Shading </strong>! Shading interpolation does not change the sharp edges of polygonal models (Silhouettes), while subdivision surfaces actually add and reposition geometric vertices, making the model's edge contours much smoother.
+        </p>
+
+        <div class="concept-card" id="def-19-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 19.1</span>
+              <span class="concept-name">Subdivision Curves: Chaikin, Lane–Riesenfeld, Evaluation Masks &amp; DLG</span>
+              <span class="concept-en"> Subdivided curves: Cutting angle algorithm, limit evaluation templates, and interpolation subdivision </span>
+            </div>
+            <span class="concept-source">Ch 19 · Slides 8–19</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Taking a pair of scissors along each side of the polygon $1/4$ and $3/4$ continues to "clash the angles" (<strong>Chaikin's Corner-Cutting</strong>), and cutting several rounds automatically turns into a smooth double B-Spline. Nor is it a real infinity in order to get the exact position of "infinite subdivision" one step at a time — after subdivision of three or four steps to make the number of vertes sufficient, a direct layer of <strong>Evaluation Mask</strong> (and two <strong>Tangent Masks</strong> forklifts the maximum method) can be down one step at a time!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>Subdivision curves refine a control polygon via repeated <strong>Splitting</strong> (inserting edge midpoints) and <strong>Averaging</strong> (applying an averaging mask $r$):</p>
+                <div class="eq-block" id="eq-19-1">
+                  <div class="eq-top"><span class="eq-id">Eq 19.1 · Chaikin (Approximating) vs. DLG (Interpolating) Rules</span></div>
+                  <div class="eq-math">$$\text{Chaikin:}\;\; P_{2i}^{k+1} = \frac{3}{4}P_i^k + \frac{1}{4}P_{i+1}^k, \quad P_{2i+1}^{k+1} = \frac{1}{4}P_i^k + \frac{3}{4}P_{i+1}^k \;\;\longrightarrow\;\; \text{Quadratic B-Spline}$$
+                  $$\text{DLG (1987):}\;\; P_{2i}^{k+1} = P_i^k \text{ (fixed!)}, \qquad P_{2i+1}^{k+1} = -\frac{1}{16}P_{i-1}^k + \frac{9}{16}P_i^k + \frac{9}{16}P_{i+1}^k - \frac{1}{16}P_{i+2}^k$$</div>
+                </div>
+                <ul>
+                  <li><strong>Lane–Riesenfeld Scheme</strong>: Insert midpoints + apply normalized row $k$ of Pascal's triangle $\to$ converges to degree-$(k+1)$ B-spline ($k=1$: $\frac{1}{2}(1,1)$ quadratic = Chaikin; $k=2$: $\frac{1}{4}(1,2,1)$ cubic).</li>
+                  <li><strong>Limit Recipe (Curves &amp; Surfaces)</strong>: (1) Subdivide a few times with the averaging mask; (2) compute two tangent vectors via <strong>Tangent Masks</strong> and take their cross product for exact limit normal; (3) push vertices directly onto the exact limit surface via the eigenanalysis <strong>Evaluation Mask</strong> (e.g., cubic B-spline: $P_i^\infty = \frac{1}{6}P_{i-1}+\frac{4}{6}P_i+\frac{1}{6}P_{i+1}$); (4) render!</li>
+                </ul>
+                <div class="formal-zh-ref"><strong> In brief: </strong> Chaikin angle method (equivalent to $r=(0,\frac{1}{2},\frac{1}{2})$) converges to a quadratic B-Spline. Lane–Riesenfeld extends the Pascal triangle to the $k$th row for the $k+1$th B-Spline. DLG locks the old vertices and updates the midpoints using only a 4-point formula to achieve interpolation subdivision. In practice, after a finite number of subdivisions, the Evaluation Mask and Tangent Mask are used to directly reach the exact limit position and normal direction.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-19-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 19.2</span>
+              <span class="concept-name">Catmull–Clark (Quads) &amp; Loop (Triangles) Subdivision Surfaces</span>
+              <span class="concept-en"> Catmull-Clark and Loop mainstream subdivision surface </span>
+            </div>
+            <span class="concept-source">Ch 19 · Slides 20–29</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Subdivision surface "Zoo" both absolute hegemonics are <strong> Primal (Fragmentation) + Approximating </strong> formula: <strong>Catmull–Clark</strong> rule the quadrilateral grid (even if it initially has a pentagon, triangle, first round is fully cut into a quadrilateral), <strong>Loop</strong> dominate the triangle grid (1 variant 4 split). In the rules grid area, both reach extremely smooth $C^2$ continuum; only at irregular <strong> odd spots </strong> temperature and downgrade levels to $C^1$ cutting!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><strong>1. <span class="term" data-term="catmull-clark">Catmull–Clark Subdivision</span></strong> (Primal, Approximating; works on arbitrary $m$-gons, turns all faces into quads after step 1; limit = <strong>Bi-Cubic B-Spline</strong>, $C^2$ everywhere except <strong>Extraordinary Vertices</strong> with valence $n \neq 4$, where it is $C^1$). Three new vertex types per step:</p>
+                <div class="eq-block" id="eq-19-2">
+                  <div class="eq-top"><span class="eq-id">Eq 19.2 · Catmull–Clark Face, Edge &amp; Vertex Point Rules</span></div>
+                  <div class="eq-math">$$F = \frac{1}{m}\sum_{i=1}^{m} V_i, \qquad E = \frac{1}{4}(A + B + F_1 + F_2), \qquad V' = \frac{\bar{F} + 2\bar{R} + (n - 3)V}{n}$$</div>
+                </div>
+                <p>where $\bar{F}$ is the average of the $n$ incident face points and $\bar{R}$ is the average of the $n$ incident edge midpoints. (At regular $n=4$, this expands to the bi-cubic B-spline weights $\frac{9}{16}$ center, $\frac{3}{32}$ edge neighbors, $\frac{1}{64}$ diagonal neighbors.)</p>
+                <p><strong>2. <span class="term" data-term="loop-subdivision">Loop Subdivision</span></strong> (Primal 4:1 split on triangle meshes, Approximating; $C^2$ everywhere except extraordinary vertices with valence $n \neq 6$, where it is $C^1$):</p>
+                <div class="eq-block" id="eq-19-3">
+                  <div class="eq-top"><span class="eq-id">Eq 19.3 · Loop Edge &amp; Vertex Point Rules</span></div>
+                  <div class="eq-math">$$E = \frac{3}{8}(A + B) + \frac{1}{8}(C + D), \qquad V' = (1 - n\beta)V + \beta\sum_{i=1}^{n} V_i, \quad \beta = \frac{1}{n}\!\left[\frac{5}{8} - \left(\frac{3}{8} + \frac{1}{4}\cos\frac{2\pi}{n}\right)^2\right]$$</div>
+                </div>
+                <p>(At regular $n=6$, $\beta = \frac{1}{16}$, giving $\frac{10}{16}$ on $V$ and $\frac{1}{16}$ on each of its 6 neighbors.)</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  Catmull-Clark facing any polygon (the first round fully quadrilateral), with a limit of two or three B-Spline, $n\neq 4$ Curiosity $C^1$ and the rest $C^2$; Loop facing a triangle grid by 4.1 split, $n\neq 6$ Odd Point $C^1$ and the rest $C^2$.</div>
+          </div>
+        </div>
+
+        <figure class="bezel-frame" id="lab-19-1">
+          <div class="bezel-title">Interactive Lab 19-1 · Chaikin vs. DLG Curve Stepper &amp; Catmull–Clark / Loop Stencils</div>
+          <div class="bezel-inner">
+            <div id="widget-subdiv"></div>
+          </div>
+        </figure>
+
+        <div class="concept-card" id="def-19-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 19.3</span>
+              <span class="concept-name">$\sqrt{3}$-Subdivision, Doo–Sabin, Scheme Selection &amp; Semi-Sharp Creases</span>
+              <span class="concept-en"> Cube root subdivision, dual scheme, selection criteria, and semi-ragged creases </span>
+            </div>
+            <span class="concept-source">Ch 19 · Slides 30–35</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Loop goes up four times directly per round (the steps are too steep); <strong>$\sqrt{3}$-Subdivision</strong> Turns over the old side each time the perp heart turns over, allowing the face to increase by three times more mildly! In addition, a smooth break will sharpen the collar and the table corner by round, <strong>Semi-Sharp Creases</strong> will place a "deepness label $s$" on the edge of the crease -- first by sharp rule $s$, then switch back to smooth!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+                  <li><strong>$\sqrt{3}$-Subdivision</strong> (Kobbelt 00, Triangle meshes): Insert triangle centroid, connect to its 3 vertices, and flip all original edges; smooth old vertices via $p = (1-\alpha_n)v + \frac{\alpha_n}{n}\sum v_i$ ($\alpha_n = \frac{4 - 2\cos(2\pi/n)}{9}$). Multiplies face count by <strong>$3\times$ per step</strong> (finer LOD hierarchy than Loop's $4\times$; 2 steps = $9\times$ aligned with original edges).</li>
+                  <li><strong>Doo–Sabin Subdivision</strong> (Dual scheme): Splits <em>vertices</em> rather than faces—turns each valence-$k$ vertex into a $k$-sided polygon; generalizes <strong>bi-quadratic uniform B-splines</strong>.</li>
+                  <li><strong>Scheme Selection Rule ("So Who Wins?")</strong>: Use <strong>Loop</strong> for triangle meshes; use <strong>Catmull–Clark</strong> for quad meshes; <strong>never triangulate a mesh and then apply Catmull–Clark</strong> (yields a poor limit surface!).</li>
+                  <li><strong><span class="term" data-term="semi-sharp-crease">Semi-Sharp Creases</span></strong> (DeRose et al. 98): Tag crease edges with integer sharpness $s$ ($s=0$ smooth). Subdivide using infinitely sharp 1D curve rules ($E = \text{midpoint}$, $V' = \frac{3}{4}V + \frac{1}{8}(V_L + V_R)$) for $s$ iterations, then apply standard smooth rules thereafter—higher $s$ produces a crisper bevelled crease in the limit surface.</li>
+                </ul>
+                <div class="formal-zh-ref"><strong> In brief: </strong> $\sqrt{3}$ The number of faces per subdivision step increases by 3 times (more detailed than the Loop by 4 levels); Doo–Sabin is a dual dual-bilinear B-Spline subdivision. Selection principle: choose Loop for triangles, Catmull–Clark for quadrilaterals. Avoid first triangulating and then using Catmull–Clark. For semi-ragged creases, execute $s$ according to the sharpness level, then apply the smooth rule based on the sharp edge rule. $s$</div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             LEVEL 3: PILLAR IV SYNTHESIS PROBLEMS
+             ================================================================ -->
+        <section class="problem-card" id="prob-4-1">
+          <div class="problem-kicker">Problem 4.1 · End-to-End Scanned Mesh Cleaning &amp; UV Pipeline</div>
+          <h3>You obtain a topological facial mesh from a 3D scanner that contains high-frequency scanning noise and a large number of obtuse-angled needle-shaped triangles. The goal is to clean and expand this mesh into a non-flipped conformal UV mapping. Please provide the precise steps and mathematical reasons for this process, following the sequence of Ch 15–17.</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="#def-15-1">↗ Def 15.1 Taubin</a>
+            <a class="xref-pill" href="#def-15-2">↗ Def 15.2 Cotangent</a>
+            <a class="xref-pill" href="#def-16-2">↗ Def 16.2 Harmonic &amp; Delaunay</a>
+            <a class="xref-pill" href="#def-17-2">↗ Def 17.2 Isotropic Remeshing</a>
+          </div>
+          <ol>
+            <li><strong> Step 1 · Denoising while preserving volume and sampling (Chapter 15) </strong>: Disabling the naive uniform Laplacian (which causes facial atrophy and leads to tangential drift in irregular sampling). Choose <strong>Taubin Smoothing</strong> ($\lambda&gt;0, \mu&lt;-\lambda$) or <strong>Implicit Cotangent Curvature Flow</strong> (unconditionally stable, no need for expansion steps, but attention should be paid to the negative weight of obtuse angles).</li>
+            <li><strong> Step 2 · Fixing Needle-Shaped and Obtuse Triangles (Chapter 17) </strong>: Execution <strong>Isotropic Remeshing</strong> Four-Step Loop — Split $&gt;\frac{4}{3}L$, Collapse $&lt;\frac{4}{5}L$ (With Normal Dot Product $\ge 0$ Anti-Flipping Protection), Flip Approximate Interior Angle 6 and Flip All $\alpha+\beta&gt;\pi$ Non-Delaunay Edges, Finally Centered Tangential Projection $(\mathbf{I}-\hat{\mathbf{n}}\hat{\mathbf{n}}^T)L(\mathbf{p}_i)$ Uniform Sampling Without Degrading Nose Outline.</li>
+            <li><strong> Step 3 · Overlapping-angle preserving UV unwrapping (Chapter 16) </strong>: Since Step 2 has made the mesh closer to <strong>Delaunay</strong> ($\alpha_{ij}+\beta_{ij}\le 180^\circ \implies \cot\alpha_{ij}+\cot\beta_{ij}\ge 0$), now use <strong>Harmonic (Cotangent) Weights</strong> to solve the linear system while preserving angle and ensuring <strong> bijectivity (no flipping). </strong>! If the outer boundary of the face is not convex, wrap it with a border <strong>Virtual Boundary</strong> and use Mean-Value weights to smooth the actual boundary, which can significantly reduce edge distortion.</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: What is the most likely disaster if we skip Step 2 and directly apply Harmonic (Cotangent) Parameterization to the original mesh with a large number of obtuse triangles? What linear weight would immediately ensure no flipping?</summary>
+            <div class="accordion-body">
+              <p>Passive angles cause $\cot\alpha_{ij}+\cot\beta_{ij} &lt; 0$ (negative weight) destruction of the convective nature of the convection, resulting in the 2D UV plane <strong> being flipped and partially overlapping (non-Bijective) </strong>. If it has to be carried out directly, it can be replaced with <strong>Mean-Value Weights</strong> (consistent weight within the cone, guaranteed double-shooting and still secured) or pre-negative edgeflip encapsulating the 3D grid to Delaunay!</p>
+            </div>
+          </details>
+        </section>
+
+        <section class="problem-card" id="prob-4-2">
+          <div class="problem-kicker">Problem 4.2 · Choosing Between NURBS &amp; Subdivision Surfaces</div>
+          <h3>Two engineers are tasked with modeling: (A) A mechanical gear used in precision CNC milling machines, featuring precise circular holes and chamfer cuts; (B) A character from an animated movie with a complex topology, including both soft cheeks and a sharp, crisp shirt collar. What kind of surfaces should be used for each? Why can't they be interchanged?</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="#def-18-4">↗ Def 18.4 NURBS &amp; Tensor Product</a>
+            <a class="xref-pill" href="#def-19-2">↗ Def 19.2 Catmull–Clark</a>
+            <a class="xref-pill" href="#def-19-3">↗ Def 19.3 Semi-Sharp Creases</a>
+          </div>
+          <ol>
+            <li><strong> Scene A (precision mechanical gears) → Choose NURBS </strong>: Gears consist of numerous precise circular arcs and cylindrical surfaces. Polynomial curves (including standard Bézier/B-Spline and splines) cannot accurately represent conical curves; <strong>NURBS</strong> Utilize rational weights $w_i$: Accurately represent all conical and cylindrical surfaces, with the ability to perform analytical evaluations, maintain perspective projection invariance, and comply with CAD industry standards (STEP/IGES).</li>
+            <li><strong> Scene B (animational role and hard coating) Select Quad-Based Catmull-Clark Subdivision + Semi-Sharp Creases </strong>: Role face (eye, nose, mouth horn branch) has a high degree of random expansion, force rectangular fusion of rectangular NURBS to encounter serious transcontinuous nightmares at non-four collages; <strong>Catmull–Clark</strong> Supports the arbitrary expansion of the quadrilateral rough model (sorting $C^2$, odd spots $C^1$ and pre-drive first!) with a neatly sharp mark $s$ (execution of $s$ sharp 1D and smoother rules) and a smoother face with a bump on the side of the shirt.</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: Why did the teacher specifically warn in Ch 19 that "never triangulate a model before applying the Catmull–Clark subdivision"?</summary>
+            <div class="accordion-body">
+              <p>Because Catmull-Clark is a double B-Spline extension designed for the <strong> quadrilateral grid (the maximum point of the rule $n=4$) </strong>; triangulation of the model produces a large number of non-four degrees of odd points (triangular grids are 6) and force-cuts out of the quadrilateral in the first round, leading to poor quality and ripple defects in the quadrilateral grid. The triangle should be directly selected <strong>Loop Subdivision</strong> (ruled degree $n=6$)!</p>
+            </div>
+          </details>
+        </section>
+
+        <div class="takeaway-box">
+          <strong class="box-kicker">Pillar IV Recap · Geometry Processing &amp; Smooth Surfaces</strong>
+          <p>
+            <strong>Ch 15–17 (Geometry Processing)</strong>: Uniform Laplacian shrinks &amp; drifts → fix with Taubin ($\lambda&gt;0,\mu&lt;-\lambda$), Cotangent Curvature Flow, or unconditionally stable Implicit Euler. Linear UV unwrapping contrasts Uniform vs. Harmonic (conformal; bijective iff Delaunay) vs. Mean-Value (always bijective) + Virtual Boundary / Multi-Chart Packing. Isotropic Remeshing iterates Split ($&gt;\frac{4}{3}L$), Collapse ($&lt;\frac{4}{5}L$), Flip (valence 6/4 &amp; Delaunay), and Tangential Centering.<br>
+            <strong>Ch 18–19 (Smooth Curves &amp; Surfaces)</strong>: Bézier (Bernstein + de Casteljau splitting, affine invariant) vs. B-Spline (local control, automatic $C^2$, approximating) vs. NURBS (weights $\to$ exact conics &amp; projective invariance; rigid rectangular tensor-product topology). Subdivision Surfaces overcome arbitrary topology: Chaikin/DLG curves, Catmull–Clark (quads, $n\neq 4\to C^1$), Loop (tris, $n\neq 6\to C^1$), $\sqrt{3}$ ($3\times$ growth), Evaluation/Tangent masks, and Semi-Sharp Creases.
+          </p>
+        </div>
+
+        <nav class="pager-nav" aria-label="Page navigation">
+          <a class="pager-link" href="pillar-3-realtime-advanced.html">
+            <span class="pager-dir">← Previous Pillar</span>
+            <span class="pager-title">Pillar III · Advanced RT (Ch 11–14)</span>
+          </a>
+          <a class="pager-link" href="problems.html">
+            <span class="pager-dir">Next · Level 3 →</span>
+            <span class="pager-title">Cross-Chapter Problem Lab</span>
+          </a>
+        </nav>
+      </article>
+
+      <aside class="side-toc" aria-label="On this page">
+        <div class="toc-heading">Contents</div>
+        <ul class="toc-list" id="toc-desktop-list"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>COMP5411 · Pillar IV Geometry Processing &amp; Surfaces (Ch 15–19) · Offline Static Edition</span>
+      <span> Click <kbd>N</kbd> to open the Notation drawer · Hover over the dashed line term to view the definition </span>
+    </div>
+    <div class="footer-checker" aria-hidden="true"></div>
+  </footer>
+
+  <script src="assets/vendor/katex/katex.min.js"></script>
+  <script src="assets/vendor/katex/auto-render.min.js"></script>
+  <script src="assets/js/dictionary-data.js"></script>
+  <script src="assets/js/glossary-data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/pillar4-widgets.js"></script>
+</body>
+</html>

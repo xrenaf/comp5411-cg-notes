@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>COMP5411 Computer Graphics · Final Review Atlas</title>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Primary Navigation">
+      <a class="nav-brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
+            <line x1="12" y1="2" x2="12" y2="22"/>
+            <line x1="2" y1="8" x2="22" y2="16"/>
+          </svg>
+        </span>
+        <span>COMP5411 · CG Atlas</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link active" href="index.html">Atlas</a>
+        <a class="nav-link" href="pillar-1-foundations.html">I. Foundations</a>
+        <a class="nav-link" href="pillar-2-pipeline.html">II. Pipeline</a>
+        <a class="nav-link" href="pillar-3-realtime-advanced.html">III. Advanced RT</a>
+        <a class="nav-link" href="pillar-4-geometry.html">IV. Geometry</a>
+        <a class="nav-link" href="problems.html">Problem Lab</a>
+        <a class="nav-link" href="dictionary.html">Dictionary</a>
+      </div>
+      <div class="nav-actions">
+        <button type="button" class="btn-notation" data-open-notation>Dict / Notes <kbd>N</kbd></button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="page-wrap">
+    <div class="paper-grid has-toc">
+      <article class="paper-sheet">
+        <header class="article-header">
+          <h1 class="article-title">COMP5411 Computer Graphics · Final Review Atlas</h1>
+          <p class="article-subtitle">
+            An interactive English-language review of all 19 COMP5411 chapters. Start with the intuition, learn the formal definitions, and practice applying them with worked problems and interactive labs.
+          </p>
+          <div class="meta-bar">
+            <span>Course: COMP5411 (Prof. Pedro Sander)</span>
+            <span class="meta-sep">·</span>
+            <span>Scope: Ch 01–19 Slides &amp; Regular Notes</span>
+            <span class="meta-sep">·</span>
+            <span>Complete Edition · All 19 Chapters &amp; 14 Interactive Labs</span>
+          </div>
+          <div class="tag-row">
+            <span class="tag tag-accent">Real-Time Rendering</span>
+            <span class="tag tag-sage">Geometry Processing</span>
+            <span class="tag tag-slate">English Terms + Definitions</span>
+            <span class="tag">Strict Exam Scope</span>
+          </div>
+        </header>
+
+        <details class="toc-mobile">
+          <summary>Contents</summary>
+          <ul class="toc-list" id="toc-mobile-list" style="margin-top:10px;"></ul>
+        </details>
+
+        <!-- OFFICIAL EXAM SCOPE GUARDRAIL -->
+        <section class="concept-card" id="exam-scope" style="margin-top:0.5rem;">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Scope Lock</span>
+              <span class="concept-name">Official Final Exam Scope &amp; Exclusions</span>
+              <span class="concept-en">Material covered and excluded topics</span>
+            </div>
+            <span class="concept-source">Ref: EXAM_SCOPE.md</span>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Official Policy (Verbatim)</span>
+            <p>
+              <strong>Material:</strong> The exam may include any of the material covered in the <strong>slides, notes, or discussed in class</strong>. <em>(Material in <strong>appendices</strong> of notes are <strong>not included</strong> unless they are also present in slides or regular notes chapters.)</em>
+            </p>
+            <div class="formal-zh-ref">
+              <strong>In brief:</strong> The exam covers the regular notes, slides, and class discussion across all 19 chapters. Appendix material is covered only when it also appears in the regular notes or slides.
+            </div>
+          </div>
+          <div class="concept-intuition">
+            <span class="concept-layer-label">Excluded Topics</span>
+            <ul style="margin-bottom:0;">
+              <li><strong>Appendix-only material:</strong> The JavaScript primer and GLSL reference material that does not appear in the slides or regular notes. Chapter 6 slides 30–41 cover <code>uniform/varying/attribute</code>, <code>vec/mat/sampler</code>, <code>xyzw/rgba/strq</code>, swizzling, and <code>gl_Position/gl_FragColor</code>, which are in scope.</li>
+              <li><strong>Chapter 1 topics listed as “if time permits” without follow-up slides:</strong> PBR, including the rendering equation and Cook–Torrance BRDF, full global illumination derivations, NeRF, and volume rendering algorithms.</li>
+              <li><strong>Exclusions in the main notes:</strong> Chapter 3 nonlinear warps, PDE solvers for Chapter 4 metaballs and level sets, and Chapter 16 <strong>nonlinear parameterization</strong> methods such as LSCM and ARAP.</li>
+              <li><strong>Topics from other graphics texts that this course does not cover:</strong> Quaternions / SLERP, derivation of the normal inverse transpose $(\mathbf{M}^{-1})^T$, the Blinn–Phong half-vector, BVHs / kd-trees, Bresenham / Cohen–Sutherland, CSM / VSM / PCSS / SSAO / HDR / tone mapping, and Hermite / Catmull–Rom curves.</li>
+            </ul>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Source File</span>
+            <span>The chapter-by-chapter list of exclusions in <code>../EXAM_SCOPE.md</code> applies to Pillars I–IV and the Problem Lab.</span>
+          </div>
+        </section>
+
+        <!-- SECTION 1: Big Picture -->
+        <h2 id="big-picture" data-toc-label="0. Big Picture of CG">0. What Does Computer Graphics Do?</h2>
+
+        <p>
+          <strong>Computer Graphics (CG)</strong> uses mathematics to describe geometry in a 3D world and efficiently turn it into pixels on a 2D screen.
+          The 19 chapters follow two connected tracks. <strong>Real-time rendering</strong> turns 3D scenes into 2D images. <strong>Geometry processing</strong> creates, denoises, unfolds, and refines the underlying 3D shapes.
+        </p>
+
+        <p>
+          Think of the system as an automated photo studio. First, pick a <strong>surface representation</strong>, such as an implicit equation, polygon mesh, or subdivision surface. Then position the object in the scene with <strong>4×4 transformation matrices</strong>. The virtual camera projects 3D vertices onto the image plane, and the GPU performs <strong>rasterization</strong>, resolves <strong>visibility with a Z-buffer</strong>, and computes <strong>shading</strong> at real-time rates.
+        </p>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Fig 0-1 · COMP5411 19-Chapter Architecture Overview</div>
+          <div class="bezel-inner">
+            <svg viewBox="0 0 740 310" width="740" height="310" role="img" aria-label="COMP5411 Four Pillar Architecture">
+              <defs>
+                <marker id="arr-copper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                  <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#9E6D43"/>
+                </marker>
+                <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                  <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#385C8F"/>
+                </marker>
+              </defs>
+
+              <!-- Pillar I Foundation Box -->
+              <rect x="20" y="20" width="700" height="72" rx="9" fill="#FDF8F2" stroke="#9E6D43" stroke-width="1.8"/>
+              <text x="40" y="45" font-size="13.2" font-weight="700" fill="#7F5532">PILLAR I · Foundations (Ch 01–04)</text>
+              <text x="40" y="68" font-size="12.2" fill="#3D3530">Rendering Goals &amp; GPU SIMD · Homogeneous / Euclidean Math · Implicit / Explicit Surfaces &amp; Half-Edge</text>
+              <rect x="598" y="34" width="104" height="24" rx="4" fill="rgba(142,151,121,0.22)" stroke="#5C654B"/>
+              <text x="650" y="50" text-anchor="middle" font-size="11" font-weight="700" fill="#5C654B">All 19 Ch Ready</text>
+
+              <!-- Arrows down from Pillar I -->
+              <line x1="190" y1="92" x2="190" y2="128" stroke="#9E6D43" stroke-width="2" marker-end="url(#arr-copper)"/>
+              <line x1="572" y1="92" x2="572" y2="128" stroke="#9E6D43" stroke-width="2" marker-end="url(#arr-copper)"/>
+
+              <!-- Left Branch: Rendering Track (Pillar II + III) -->
+              <rect x="20" y="132" width="340" height="154" rx="9" fill="rgba(142,151,121,0.14)" stroke="#5C654B" stroke-width="1.5"/>
+              <text x="36" y="155" font-size="12.2" font-weight="700" fill="#5C654B">Track A · Real-Time Rendering (3D → 2D Pixels)</text>
+
+              <rect x="34" y="168" width="148" height="102" rx="7" fill="#FDF8F2" stroke="#5C654B" stroke-width="1.3"/>
+              <text x="44" y="189" font-size="11.6" font-weight="700" fill="#1F1E1B">PILLAR II · Pipeline</text>
+              <text x="44" y="207" font-size="11" font-family="SF Mono, Menlo, monospace" fill="#7A7067">Ch 05–10</text>
+              <text x="44" y="227" font-size="11" fill="#4A3F37">MVP · Raster · Z-Buffer</text>
+              <text x="44" y="245" font-size="11" fill="#4A3F37">Phong · Mipmap · FB</text>
+
+              <line x1="182" y1="219" x2="198" y2="219" stroke="#9E6D43" stroke-width="1.8" marker-end="url(#arr-copper)"/>
+
+              <rect x="202" y="168" width="144" height="102" rx="7" fill="#FDF8F2" stroke="#385C8F" stroke-width="1.3"/>
+              <text x="212" y="189" font-size="11.6" font-weight="700" fill="#1F1E1B">PILLAR III · Adv. RT</text>
+              <text x="212" y="207" font-size="11" font-family="SF Mono, Menlo, monospace" fill="#7A7067">Ch 11–14</text>
+              <text x="212" y="227" font-size="11" fill="#4A3F37">Tessellation · QEM LOD</text>
+              <text x="212" y="245" font-size="11" fill="#4A3F37">Shadows · VR Stereo</text>
+
+              <!-- Right Branch: Geometry Track (Pillar IV) -->
+              <rect x="424" y="132" width="296" height="154" rx="9" fill="rgba(122,84,108,0.10)" stroke="#7A546C" stroke-width="1.5"/>
+              <text x="440" y="155" font-size="12.2" font-weight="700" fill="#7A546C">Track B · Geometry Processing (3D Shapes)</text>
+
+              <rect x="438" y="168" width="268" height="102" rx="7" fill="#FDF8F2" stroke="#7A546C" stroke-width="1.3"/>
+              <text x="450" y="189" font-size="11.6" font-weight="700" fill="#1F1E1B">PILLAR IV · Geometry &amp; Surfaces</text>
+              <text x="450" y="207" font-size="11" font-family="SF Mono, Menlo, monospace" fill="#7A7067">Ch 15–19</text>
+              <text x="450" y="227" font-size="11" fill="#4A3F37">Laplacian / Taubin · Linear Parameterization</text>
+              <text x="450" y="245" font-size="11" fill="#4A3F37">Remeshing · Bézier / NURBS · Subdivision</text>
+
+              <!-- Bidirectional coupling arrow between A and B -->
+              <text x="392" y="196" text-anchor="middle" font-size="10.5" font-weight="700" fill="#385C8F">UV / LOD</text>
+              <path d="M 418 210 L 368 210" stroke="#385C8F" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+              <path d="M 366 232 L 416 232" stroke="#385C8F" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+            </svg>
+          </div>
+          <figcaption class="bezel-caption">
+            Pillar I introduces the mathematics and mesh representations used across the course. Pillars II and III cover real-time rendering, and Pillar IV covers geometry processing. UV parameterization, QEM-based LOD, and hardware tessellation connect the two tracks.
+          </figcaption>
+        </figure>
+
+        <!-- SECTION 2: 4-Stage Learning Method -->
+        <h2 id="how-to-read" data-toc-label="1. Four-Level Framework">1. Four-Level Review Framework</h2>
+
+        <p>
+          Use the four levels below to move from intuition and precise terminology to derivations and exam-style practice.
+        </p>
+
+        <div class="table-scroll">
+          <table class="editorial-table">
+            <thead>
+              <tr>
+                <th>Level</th>
+                <th>What to learn</th>
+                <th>Where to practice</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Level 0 · Core Concepts</td>
+                <td>Build intuition, then learn the formal definition and its scope in COMP5411.</td>
+                <td>A <code>Concept Card</code> with an intuition section, a formal definition, and a short recap.</td>
+              </tr>
+              <tr>
+                <td>Level 1 · High to Detail</td>
+                <td>Start with each chapter’s input, core question, and output. Expand the derivation when you need more detail.</td>
+                <td>The chapter introduction and expandable Zoom 2 panel.</td>
+              </tr>
+              <tr>
+                <td>Level 2 · Concept Graph</td>
+                <td>Connect the 19 chapters through prerequisites, mappings, fixes for artifacts, and important comparisons.</td>
+                <td>The concept graph below, diagrams in each chapter, and inline cross-references.</td>
+              </tr>
+              <tr>
+                <td>Level 3 · Problem Solving</td>
+                <td>Combine ideas to solve graphics problems and diagnose artifacts. Test your recall before the exam.</td>
+                <td>Worked problems and expandable self-checks.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- SECTION 3: 4 Pillars + Problem Lab Navigation -->
+        <h2 id="roadmap" data-toc-label="2. Reading Roadmap">2. Reading Roadmap</h2>
+
+        <p>
+          Start with <strong>Pillars I, II, III, and IV</strong> in order, then go to the <strong>Problem Lab</strong>. Tap <strong>Dict / Notes</strong> or press <kbd>N</kbd> to look up terms and notation.
+        </p>
+
+        <div class="pillar-grid">
+          <a class="pillar-card" href="pillar-1-foundations.html">
+            <div class="pillar-card-top">
+              <span class="pillar-num">Pillar I · Page 2</span>
+              <span class="status-pill ready">Done · 5 Interactive Labs</span>
+            </div>
+            <h3>Foundations: GPU, Math &amp; Surfaces</h3>
+            <p>Learn rasterization and ray tracing, visibility and Z-buffering, the GPU SIMD pipeline, affine and Euclidean geometry, homogeneous coordinates, implicit and explicit surfaces, 2-manifolds, Euler’s formula, and half-edge meshes.</p>
+            <div class="pillar-chapters">Ch 01 Intro · Ch 02 Rendering &amp; GPU · Ch 03 MathGeo · Ch 04 SurfRep</div>
+          </a>
+
+          <a class="pillar-card" href="pillar-2-pipeline.html">
+            <div class="pillar-card-top">
+              <span class="pillar-num">Pillar II · Page 3</span>
+              <span class="status-pill ready">Done · 3 Interactive Labs</span>
+            </div>
+            <h3>Core Rendering Pipeline</h3>
+            <p>Follow a triangle through WebGL and Three.js, the MVP transform, hyperbolic pseudodepth, the top-left coverage rule, Early-Z and MSAA, Phong shading, texture filtering, stencil operations, and deferred shading.</p>
+            <div class="pillar-chapters">Ch 05 App · Ch 06 Geo · Ch 07 Rast · Ch 08 Pixel · Ch 09 TexFilter · Ch 10 FrameOps</div>
+          </a>
+
+          <a class="pillar-card" href="pillar-3-realtime-advanced.html">
+            <div class="pillar-card-top">
+              <span class="pillar-num">Pillar III · Page 4</span>
+              <span class="status-pill ready">Done · 3 Interactive Labs</span>
+            </div>
+            <h3>Advanced Real-Time Rendering</h3>
+            <p>Study geometry, tessellation, and mesh shaders, progressive meshes and QEM-based LOD, planar shadows, shadow volumes, shadow maps and PCF, and off-axis stereo for VR.</p>
+            <div class="pillar-chapters">Ch 11 AdvStages · Ch 12 GeoLOD · Ch 13 Shadows · Ch 14 VR</div>
+          </a>
+
+          <a class="pillar-card" href="pillar-4-geometry.html">
+            <div class="pillar-card-top">
+              <span class="pillar-num">Pillar IV · Page 5</span>
+              <span class="status-pill ready">Done · 3 Interactive Labs</span>
+            </div>
+            <h3>Geometry Processing &amp; Smooth Surfaces</h3>
+            <p>Study Laplacian and Taubin smoothing, cotangent weights, linear parameterization, isotropic remeshing, Bézier curves, B-splines, NURBS, and Catmull–Clark and Loop subdivision.</p>
+            <div class="pillar-chapters">Ch 15 Smoothing · Ch 16 Param · Ch 17 Remeshing · Ch 18 Curves · Ch 19 Subdivision</div>
+          </a>
+        </div>
+
+        <div class="pillar-grid" style="margin-top:0;">
+          <a class="pillar-card" href="problems.html" style="border-left:4px solid var(--slate);background:var(--slate-bg);">
+            <div class="pillar-card-top">
+              <span class="pillar-num" style="color:var(--slate);">Problem Lab · Page 6</span>
+              <span class="status-pill ready">Done · 6 Walkthroughs</span>
+            </div>
+            <h3>Cross-Chapter Problem-Solving Walkthroughs</h3>
+            <p>Work through six problems on the triangle pipeline, five sources of aliasing, shadow artifacts, scanned-mesh cleanup, high-frame-rate VR, and subdivision with texturing. Each problem includes worked steps and an expandable self-check.</p>
+            <div class="pillar-chapters">Synthesis across Pillar I–IV · + 8 Per-Pillar Problems</div>
+          </a>
+
+          <a class="pillar-card" href="dictionary.html" style="border-left:4px solid var(--accent);background:rgba(158,109,67,0.08);">
+            <div class="pillar-card-top">
+              <span class="pillar-num">Dictionary · Page 7</span>
+              <span class="status-pill ready">Done · 46 Atomic Terms</span>
+            </div>
+            <h3>Foundational Terms Dictionary</h3>
+            <p>Look up terms such as <code>Pixel</code>, <code>Fragment</code>, <code>Primitive</code>, <code>Texel</code>, <code>Z-Buffer</code>, and <code>Valence</code>. Press <kbd>N</kbd> or tap <strong>Dict / Notes</strong> to search the dictionary and chapter concepts.</p>
+            <div class="pillar-chapters">Standalone Reference · Exact First-Seen &amp; Defined Provenance</div>
+          </a>
+        </div>
+
+        <!-- SECTION 4: Interactive Olog Concept Graph -->
+        <h2 id="concept-graph" data-toc-label="3. Olog Concept Graph">3. Interactive Concept Graph</h2>
+
+        <p>
+          This graph connects ideas across all 19 chapters. It follows an <strong>ontology log (olog)</strong> structure with six relationship types: <code>underpins</code>, <code>maps</code>, <code>part-of</code>, <code>mitigates</code>, <code>specializes</code>, and <code>contrasts</code>.
+        </p>
+
+        <p>
+          Tap a node to see its prerequisites, the topics that depend on it, and an explanation of each connection. Filter by relationship type. For example, select only <code>mitigates</code> to see which techniques address specific artifacts.
+        </p>
+
+        <figure class="bezel-frame">
+          <div class="bezel-title">Fig 0-2 · COMP5411 Olog Typed Concept Knowledge Graph (Interactive)</div>
+          <div class="bezel-inner">
+            <div class="olog-toolbar" id="olog-toolbar"></div>
+            <div class="olog-canvas-wrap" id="olog-graph-root"></div>
+            <div class="olog-inspector" id="olog-inspector"></div>
+          </div>
+          <figcaption class="bezel-caption">
+            Each column represents one pillar. A blue arrow (<code>maps</code>) shows a mapping between spaces or representations. A copper arrow (<code>underpins</code>) marks a prerequisite.
+          </figcaption>
+        </figure>
+
+        <!-- SECTION 5: Global Symbol & Convention Registry -->
+        <h2 id="conventions" data-toc-label="4. Global Conventions & Notation">4. Course Conventions and Notation</h2>
+
+        <p>
+          All 19 chapters use the same terminology, notation, and four conventions below.
+        </p>
+
+        <div class="takeaway-box">
+          <strong class="box-kicker">COMP5411 Four Global Conventions</strong>
+          <p>
+            <strong>1. Column Vectors + Left Multiplication</strong>: Point and Victor both write column vectors, matrix times left $\mathbf{p}' = \mathbf{M}\mathbf{p}$, composite matrix functions from right to left.<br>
+            <strong>2. Right-Handed Coordinate System</strong>: $+x$ moves to the right, $+y$ moves up, $+z$ points outside the screen (towards the viewer), and the Cross Product follows the right-hand rule.<br>
+            <strong>3. Counter-Clockwise (CCW) Front Face</strong>: When looking from the outside at the vertebrae by CCW, $(\mathbf{p}_1-\mathbf{p}_0)\times(\mathbf{p}_2-\mathbf{p}_0)$ points outward north.<br>
+            <strong>4. Single Canonical Definition</strong>: The definitions and formulas for each core are provided in their entirety only in the first occurrence, and are cross-referenced through <code>↗ Def / Eq</code> in subsequent references.
+          </p>
+        </div>
+
+        <div class="table-scroll">
+          <table class="editorial-table">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Canonical Meaning</th>
+                <th>Defined At</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">$\mathbf{p}, P \in \mathbb{R}^3$</td>
+                <td><strong>Point</strong> (Spatial position); in Homogeneous Coordinates $w = 1$.</td>
+                <td><a class="xref-pill" href="pillar-1-foundations.html#def-3-1">↗ Def 3.1</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$\mathbf{u}, \mathbf{v} \in \mathbb{R}^3$</td>
+                <td><strong>Vector</strong> (Displacement or direction); in Homogeneous Coordinates $w = 0$.</td>
+                <td><a class="xref-pill" href="pillar-1-foundations.html#def-3-1">↗ Def 3.1</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$\hat{\mathbf{u}}, \hat{\mathbf{n}}, \hat{\mathbf{l}}$</td>
+                <td><strong>Unit Vector</strong> (Length 1); $\hat{\mathbf{n}}$ represents the outward Surface Normal, and $\hat{\mathbf{l}}$ represents the Light Direction.</td>
+                <td><a class="xref-pill" href="pillar-1-foundations.html#def-3-6">↗ Def 3.6</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$\mathbf{M}, \mathbf{R}, \mathbf{S}, \mathbf{T}$</td>
+                <td>Transformation / Rotation / Scaling / Translation Matrix (In 3D homogeneous space, denoted as $4\times 4$).</td>
+                <td><a class="xref-pill" href="pillar-1-foundations.html#def-3-2">↗ Def 3.2</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$(\lambda_0, \lambda_1, \lambda_2)$</td>
+                <td><strong>Barycentric Coordinates</strong> (Centroid coordinates), satisfying $\lambda_0 + \lambda_1 + \lambda_2 = 1$.</td>
+                <td><a class="xref-pill" href="pillar-1-foundations.html#def-3-1">↗ Def 3.1</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$\mathcal{M} = (P, K)$</td>
+                <td><strong>Polygon Mesh</strong>: Geometry $P$ (toppoint coordinates set) and Conectivity $K = V \cup E \cup F$.</td>
+                <td><a class="xref-pill" href="pillar-1-foundations.html#def-4-3">↗ Def 4.3</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$\chi = V - E + F$</td>
+                <td><strong>Euler Characteristic</strong>, closed 2-Manifold equals $2(1-g)$ ($g$ is Genus).</td>
+                <td><a class="xref-pill" href="pillar-1-foundations.html#def-4-6">↗ Def 4.6</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$(u, v) \in \mathbb{R}^2$</td>
+                <td><strong>Parameter / Texture Coordinates</strong> (Explicit surface parameters or texture UV coordinates).</td>
+                <td><a class="xref-pill" href="pillar-4-geometry.html#def-16-1">↗ Def 16.1</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$\mathbf{MVP} = \mathbf{P}\mathbf{V}\mathbf{M}$</td>
+                <td><strong>Model-View-Projection Matrix</strong> refers to the transformation of vertices from Object Space to Clip Space.</td>
+                <td><a class="xref-pill" href="pillar-2-pipeline.html#def-6-1">↗ Def 6.1</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$\Delta(\bar{\mathbf{v}}) = \bar{\mathbf{v}}^T \bar{\mathbf{Q}} \bar{\mathbf{v}}$</td>
+                <td><strong>Quadric Error Metric (QEM)</strong> refers to the squared distance sum of collapsing vertices to the set of adjacent planes.</td>
+                <td><a class="xref-pill" href="pillar-3-realtime-advanced.html#def-12-2">↗ Def 12.2</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$s(p) \in [0, 1]$</td>
+                <td><strong>Shadow Visibility Factor</strong> refers only to the direct light terms in the Phong equation, which include Diffuse and Specular components.</td>
+                <td><a class="xref-pill" href="pillar-3-realtime-advanced.html#def-13-1">↗ Def 13.1</a></td>
+              </tr>
+              <tr>
+                <td class="mono">$L(\mathbf{p}_i),\; w_{ij}$</td>
+                <td><strong>Discrete Laplacian &amp; Cotangent Weights</strong> ($\cot\alpha_{ij}+\cot\beta_{ij}$ ), to support smoothing and paraction.</td>
+                <td><a class="xref-pill" href="pillar-4-geometry.html#def-15-2">↗ Def 15.2</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <nav class="pager-nav" aria-label="Next page">
+          <span></span>
+          <a class="pager-link" href="pillar-1-foundations.html">
+            <span class="pager-dir">Start Reading →</span>
+            <span class="pager-title">Pillar I · Foundations (Ch 01–04)</span>
+          </a>
+        </nav>
+      </article>
+
+      <aside class="side-toc" aria-label="On this page">
+        <div class="toc-heading">Contents</div>
+        <ul class="toc-list" id="toc-desktop-list"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>COMP5411 Computer Graphics Final Review Atlas · Offline Static Edition</span>
+      <span>Tap Dict / Notes or press <kbd>N</kbd> to look up terms and notation</span>
+    </div>
+    <div class="footer-checker" aria-hidden="true"></div>
+  </footer>
+
+  <script src="assets/vendor/katex/katex.min.js"></script>
+  <script src="assets/vendor/katex/auto-render.min.js"></script>
+  <script src="assets/js/dictionary-data.js"></script>
+  <script src="assets/js/glossary-data.js"></script>
+  <script src="assets/js/graph-data.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

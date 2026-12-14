@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pillar III · Advanced Real-Time Rendering (Ch 11–14) · COMP5411 CG Atlas</title>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Primary Navigation">
+      <a class="nav-brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
+            <line x1="12" y1="2" x2="12" y2="22"/>
+            <line x1="2" y1="8" x2="22" y2="16"/>
+          </svg>
+        </span>
+        <span>COMP5411 · CG Atlas</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="index.html">Atlas</a>
+        <a class="nav-link" href="pillar-1-foundations.html">I. Foundations</a>
+        <a class="nav-link" href="pillar-2-pipeline.html">II. Pipeline</a>
+        <a class="nav-link active" href="pillar-3-realtime-advanced.html">III. Advanced RT</a>
+        <a class="nav-link" href="pillar-4-geometry.html">IV. Geometry</a>
+        <a class="nav-link" href="problems.html">Problem Lab</a>
+        <a class="nav-link" href="dictionary.html">Dictionary</a>
+      </div>
+      <div class="nav-actions">
+        <button type="button" class="btn-notation" data-open-notation>Dict / Notes <kbd>N</kbd></button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="page-wrap">
+    <div class="paper-grid has-toc">
+      <article class="paper-sheet">
+        <header class="article-header">
+          <h1 class="article-title">Pillar III · Advanced Real-Time Rendering</h1>
+          <p class="article-subtitle">
+            Study four tools for modern real-time graphics: <strong>advanced pipeline stages</strong> for generating and culling geometry on the GPU (Ch 11), <strong>geometry level of detail</strong> (Ch 12), <strong>real-time shadows</strong> (Ch 13), and <strong>off-axis stereo rendering</strong> for VR (Ch 14).
+          </p>
+          <div class="meta-bar">
+            <span>Chapters 11–14</span>
+            <span class="meta-sep">·</span>
+            <span>3 Interactive Labs</span>
+            <span class="meta-sep">·</span>
+            <span>Strict Exam Scope (EXAM_SCOPE.md)</span>
+          </div>
+          <div class="tag-row">
+            <span class="tag tag-accent">Ch 11 Tess &amp; Mesh Shaders</span>
+            <span class="tag tag-sage">Ch 12 PM &amp; QEM</span>
+            <span class="tag tag-slate">Ch 13 Shadows &amp; PCF</span>
+            <span class="tag tag-slate">Ch 14 Off-Axis VR</span>
+          </div>
+        </header>
+
+        <details class="toc-mobile">
+          <summary>Contents</summary>
+          <ul class="toc-list" id="toc-mobile-list" style="margin-top:10px;"></ul>
+        </details>
+
+        <!-- ================================================================
+             CHAPTER 11
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-11">
+          <div class="chapter-kicker">
+            <span>Chapter 11 · Advanced Pipeline Stages</span>
+            <span>PDF 1–20 · Slides 1–42</span>
+          </div>
+          <h2 id="h-ch11" data-toc-label="Ch 11 · Advanced Stages">Ch 11 · Advanced Pipeline Stages: GS, Tessellation &amp; Mesh Shaders</h2>
+          <p class="chapter-thesis">
+            In Pilar II's WebGL pipe, <strong>Vertex Shader</strong> can only have 1:1 transformations that already have a vertex, and can neither create new or delete new primitives. This chapter describes the new <strong> geometry generation, break-down and working group-level tailoring phases of the modern desktop GPU (DX11/ DX12/ Vulkan, WebGL is not open) that have been added before rasterisation </strong>.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Coarse vertices, control patches, or offline-partitioned meshlets</div>
+            <div class="io-cell"><strong>Core Question</strong> How to dynamically generate, subdivide, or batch-remove geometry within the GPU, without returning it to the CPU?</div>
+            <div class="io-cell"><strong>Output</strong>Adaptive high-detail primitives or culled visible meshlets for Rasterizer</div>
+          </div>
+        </section>
+
+        <div class="concept-card" id="def-11-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 11.1</span>
+              <span class="concept-name">Unified Shader Architecture &amp; Modern Logical Pipeline</span>
+              <span class="concept-en"> Unified Shader Architecture and Modern Logic Pipelines </span>
+            </div>
+            <span class="concept-source">Ch 11 · Slides 3–6</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Early GPU physically removes Vertex processors and Pixel processors from chips -- resulting in a large number of small triangles, with free Pixel units and large screen full-screen features. Modern <strong>Unified Shader Architecture</strong> moves all Shader phases with the same generic parallel core dynamic; while physical hardware is harmonized, Graphics API retains a clear <strong> Logical Pipeline] </strong> order.</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><strong>Unified Shader Architecture</strong> executes all programmable pipeline stages (Vertex, Hull, Domain, Geometry, Pixel, Task, and Mesh Shaders) on a single shared pool of general-purpose parallel GPU cores for dynamic load balancing. In the traditional graphics logical pipeline, vertices flow sequentially through <strong>Input Assembler (fixed)</strong> $\to$ <strong>Vertex Shader (1:1)</strong> $\to$ optional <strong>Tessellation</strong> (Hull, Fixed Tessellator, Domain) $\to$ optional <strong>Geometry Shader (1:$k$)</strong> $\to$ optional <strong>Stream Out</strong> $\to$ <strong>Rasterizer (fixed)</strong> $\to$ <strong>Pixel Shader (1:1)</strong> $\to$ <strong>Output Merger (fixed)</strong>.</p>
+                <div class="formal-zh-ref"><strong> In brief: The </strong> unified shader architecture distributes all programmable stages across the same set of general-purpose cores to balance the load; the logical pipeline still follows a fixed sequence of programmable and fixed-function modules.</div>
+          </div>
+        </div>
+
+        <figure class="bezel-frame" id="fig-11-1">
+          <div class="bezel-title">Fig 11-1 · Modern GPU Logical Pipeline vs. Mesh Shader Pipeline</div>
+          <div class="bezel-inner">
+            <svg viewBox="0 0 700 225" width="700" height="225" role="img" aria-label="Modern GPU Logical Pipeline vs Mesh Shader Pipeline">
+              <rect x="0" y="0" width="700" height="225" fill="#F7F1E9" rx="4"/>
+              <text x="16" y="20" font-size="11" font-family="ui-monospace,monospace" fill="#6E6A63" font-weight="700">TRADITIONAL LOGICAL PIPELINE (Orange = Programmable · Gray = Fixed-Function)</text>
+              <!-- Row 1: IA -> VS -> Tess box -> GS -> Raster -> PS -> OM -->
+              <rect x="14" y="34" width="60" height="44" rx="4" fill="#E6DDD3" stroke="#8C8378"/>
+              <text x="44" y="53" text-anchor="middle" font-size="10.5" fill="#1F1E1B" font-weight="700">IA</text>
+              <text x="44" y="68" text-anchor="middle" font-size="9.5" fill="#6E6A63">Fixed</text>
+
+              <line x1="74" y1="56" x2="88" y2="56" stroke="#6E6A63" stroke-width="1.5"/>
+              <rect x="88" y="34" width="64" height="44" rx="4" fill="#F2E2D0" stroke="#9E6D43" stroke-width="1.5"/>
+              <text x="120" y="53" text-anchor="middle" font-size="10.5" fill="#7A5230" font-weight="700">VS</text>
+              <text x="120" y="68" text-anchor="middle" font-size="9.5" fill="#7A5230">1:1 Vert</text>
+
+              <!-- Tessellation Group -->
+              <line x1="152" y1="56" x2="166" y2="56" stroke="#6E6A63" stroke-width="1.5"/>
+              <rect x="166" y="28" width="194" height="58" rx="5" fill="rgba(142,151,121,0.12)" stroke="#8E9779" stroke-dasharray="4 3"/>
+              <rect x="173" y="36" width="54" height="42" rx="4" fill="#F2E2D0" stroke="#9E6D43"/>
+              <text x="200" y="54" text-anchor="middle" font-size="10.5" fill="#7A5230" font-weight="700">Hull</text>
+              <text x="200" y="68" text-anchor="middle" font-size="9" fill="#7A5230">+ PCF</text>
+
+              <rect x="235" y="36" width="56" height="42" rx="4" fill="#E6DDD3" stroke="#8C8378"/>
+              <text x="263" y="54" text-anchor="middle" font-size="10.5" fill="#1F1E1B" font-weight="700">Tess</text>
+              <text x="263" y="68" text-anchor="middle" font-size="9" fill="#6E6A63">Fixed</text>
+
+              <rect x="299" y="36" width="54" height="42" rx="4" fill="#F2E2D0" stroke="#9E6D43"/>
+              <text x="326" y="54" text-anchor="middle" font-size="10.5" fill="#7A5230" font-weight="700">Domain</text>
+              <text x="326" y="68" text-anchor="middle" font-size="9" fill="#7A5230">1:1 Gen</text>
+
+              <!-- GS -->
+              <line x1="360" y1="56" x2="374" y2="56" stroke="#6E6A63" stroke-width="1.5"/>
+              <rect x="374" y="34" width="68" height="44" rx="4" fill="#F2E2D0" stroke="#9E6D43" stroke-width="1.5"/>
+              <text x="408" y="53" text-anchor="middle" font-size="10.5" fill="#7A5230" font-weight="700">GS</text>
+              <text x="408" y="68" text-anchor="middle" font-size="9.5" fill="#7A5230">1:k Prim</text>
+
+              <!-- Stream Out Branch -->
+              <path d="M 408 78 L 408 106 L 340 106" fill="none" stroke="#C4704F" stroke-width="1.5" stroke-dasharray="4 2"/>
+              <rect x="220" y="94" width="120" height="24" rx="4" fill="#F5E3DC" stroke="#C4704F"/>
+              <text x="280" y="110" text-anchor="middle" font-size="10" fill="#B55635" font-weight="700">Stream Out → DrawAuto</text>
+
+              <!-- Raster -> PS -> OM -->
+              <line x1="442" y1="56" x2="458" y2="56" stroke="#6E6A63" stroke-width="1.5"/>
+              <rect x="458" y="34" width="70" height="44" rx="4" fill="#E6DDD3" stroke="#8C8378"/>
+              <text x="493" y="53" text-anchor="middle" font-size="10.5" fill="#1F1E1B" font-weight="700">Raster</text>
+              <text x="493" y="68" text-anchor="middle" font-size="9.5" fill="#6E6A63">Fixed</text>
+
+              <line x1="528" y1="56" x2="542" y2="56" stroke="#6E6A63" stroke-width="1.5"/>
+              <rect x="542" y="34" width="64" height="44" rx="4" fill="#F2E2D0" stroke="#9E6D43" stroke-width="1.5"/>
+              <text x="574" y="53" text-anchor="middle" font-size="10.5" fill="#7A5230" font-weight="700">PS / FS</text>
+              <text x="574" y="68" text-anchor="middle" font-size="9.5" fill="#7A5230">1:1 Frag</text>
+
+              <line x1="606" y1="56" x2="620" y2="56" stroke="#6E6A63" stroke-width="1.5"/>
+              <rect x="620" y="34" width="66" height="44" rx="4" fill="#E6DDD3" stroke="#8C8378"/>
+              <text x="653" y="53" text-anchor="middle" font-size="10.5" fill="#1F1E1B" font-weight="700">OM</text>
+              <text x="653" y="68" text-anchor="middle" font-size="9.5" fill="#6E6A63">Z / Blend</text>
+
+              <!-- Divider -->
+              <line x1="16" y1="134" x2="684" y2="134" stroke="#D5C8BA" stroke-width="1" stroke-dasharray="4 4"/>
+
+              <!-- Row 2: Modern Mesh Shader Pipeline -->
+              <text x="16" y="154" font-size="11" font-family="ui-monospace,monospace" fill="#2A4A78" font-weight="700">MESH SHADER PIPELINE (DX12 / Vulkan · Replaces IA + VS + Tess + GS)</text>
+              <rect x="14" y="166" width="128" height="42" rx="4" fill="#E3EAF3" stroke="#385C8F" stroke-width="1.5"/>
+              <text x="78" y="184" text-anchor="middle" font-size="10.5" fill="#2A4A78" font-weight="700">Meshlets Buffer</text>
+              <text x="78" y="198" text-anchor="middle" font-size="9.5" fill="#385C8F">32–128 verts/cluster</text>
+
+              <line x1="142" y1="187" x2="162" y2="187" stroke="#385C8F" stroke-width="1.6"/>
+              <rect x="162" y="166" width="138" height="42" rx="4" fill="#D5E2F2" stroke="#385C8F" stroke-width="1.5"/>
+              <text x="231" y="184" text-anchor="middle" font-size="10.5" fill="#2A4A78" font-weight="700">Task / Amp Shader</text>
+              <text x="231" y="198" text-anchor="middle" font-size="9.5" fill="#2A4A78">Cull + LOD (Optional)</text>
+
+              <line x1="300" y1="187" x2="320" y2="187" stroke="#385C8F" stroke-width="1.6"/>
+              <rect x="320" y="166" width="124" height="42" rx="4" fill="#D5E2F2" stroke="#385C8F" stroke-width="1.5"/>
+              <text x="382" y="184" text-anchor="middle" font-size="10.5" fill="#2A4A78" font-weight="700">Mesh Shader</text>
+              <text x="382" y="198" text-anchor="middle" font-size="9.5" fill="#2A4A78">Workgroup → Prims</text>
+
+              <path d="M 444 187 L 493 187 L 493 78" fill="none" stroke="#385C8F" stroke-width="1.8"/>
+              <text x="510" y="191" font-size="10.5" fill="#385C8F" font-weight="700">↗ Feeds shared Raster → PS → OM</text>
+            </svg>
+          </div>
+          <figcaption class="bezel-caption">
+            <strong>Fig 11-1 · Full Modern Logical Pipeline vs. Mesh Shader Pipeline.</strong> Traditional pipe lines can be mounted after VS, by choice, with Geometry Shader (and can be retrieved by Stream Out); a new generation of Mesh Shader takes over the whole front geometry line directly with a working group model and connects to the same set of radsterization backends.
+          </figcaption>
+        </figure>
+
+        <div class="concept-card" id="def-11-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 11.2</span>
+              <span class="concept-name">Geometry Shader (GS) &amp; Stream Out</span>
+              <span class="concept-en"> Geometric Shaders and Stream Output Feedback </span>
+            </div>
+            <span class="concept-source">Ch 11 · Slides 7–24</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p><strong>Geometry Shader (GS)</strong> By looking at the whole triangle at the level of the prism (and even seeing three peaks of interest outside its three sides), one input can be turned into $0$ (directly deleted) or $k$ new prism (e.g. long hair for the contours of the model Fin, or a breath to squeeze a shadow volume out). <strong>Stream Out</strong> Matches the output vertebrae directly back and the particle system does not even need CPU to be involved in updating.</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>The <span class="term" data-term="geometry-shader">Geometry Shader (GS)</span> processes one entire input primitive (Point, Line, Triangle, optionally with 6-index <strong>Adjacency</strong>) and emits $0$ to $k$ output primitives of possibly different topology, including routing primitives to distinct slices of a <strong>Render Target Array</strong> (e.g., single-pass 6-face Cube Map). <span class="term" data-term="stream-out">Stream Out</span> (Transform Feedback) captures GS/VS vertex output directly into GPU buffers (AoS or SoA) for subsequent <code>DrawAuto()</code> passes without CPU readback. Hardware constraints: GS must <strong>re-serialize</strong> outputs on-chip to preserve draw order and faces a small per-invocation scalar limit (~1024 32-bit floats), making high amplification slow.</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>GS operates with single complete primitives (including adjacency information) as input and output. $0\dots k$ A new Primitive that supports the one-sided rendering of the 6-face Cube Map; is bound by the reordering of the film to the limit of about 1024 cursor output and is not suitable for large-scale geometric expansion. Stream Out will save the output live and draw it automatically with DrawAuto.</div>
+          </div>
+        </div>
+
+        <details class="detail-accordion">
+          <summary>Zoom 2 · Classic GS + Stream Out Practice: Fur Shells &amp; Fins - Contour Detection Traps and Particle Systems</summary>
+          <div class="accordion-body">
+            <ul>
+              <li><strong> GPU Particle System (Stream Out Ping-Pong Buffer) </strong>: Pass 1 closes radsterization, GS updates the position of particles, decays life and generates/disposes particles to write to Stream Out Buffer; Pass 2 uses <code>DrawAuto()</code> (GPU records the total number of particles by itself, without CPU reading back!) to expand each particle point into Billboard Quad, which is camera-oriented.</li>
+              <li><strong>Fur Shells &amp; Fins (Hair Shells and Contour Finlets)</strong>：Hair appears as multiple layers of translucent Shell when viewed from the front, but the outline becomes visible when viewed from the side. It is necessary to extrude vertical hair strands (Fin) at the edge of the outline. Given an input with adjacent triangles (center triangle normal) $\mathbf{N}_1$ Neighboring Triangular Normal $\mathbf{N}_2$) When judging Silhouette Edge<strong>It is necessary to measure the one-way symbol.</strong>：
+                <br><code>if (dot(eyeVec, N1) &gt; 0 &amp;&amp; dot(eyeVec, N2) &lt; 0) emitFin();</code>
+                <br>Why can't we write <code>dot(eyeVec, N1) * dot(eyeVec, N2) &lt; 0</code>? Because when two triangles share a common boundary, each triangle will call GS once. This double-checking will result in the same boundary being extruded twice by <strong>, creating two Fin </strong>s!</li>
+              <li><strong>Shadow Volume Silhouette Extrusion &amp; NPR</strong>: Same-same 6 vertebrae dynasty triangle in GS to identify in real time the silhouette edge of the orientation source and back source of light and to squeeze the shadow volume directly out (connection <a class="xref-pill" href="#def-13-3">↗ Def 13.3</a>).</li>
+            </ul>
+          </div>
+        </details>
+
+        <div class="concept-card" id="def-11-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 11.3</span>
+              <span class="concept-name">Hardware Tessellation &amp; Watertight Patch Seams</span>
+              <span class="concept-en"> Hardware Surface Tessellation and Crackless Joint Conditions </span>
+            </div>
+            <span class="concept-source">Ch 11 · Slides 25–37</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>If you want a highly smooth terrain or character model when it is close to the camera, using GS to perform a single transformation will immediately hit the reordering bottleneck. <strong>Hardware Tessellation</strong> Split the process into three steps: "determining the number of subdivisions", "actual subdivision of the grid", and "applying the new points to the surface and displacement textures", and use specialized fixed hardware to efficiently generate hundreds or thousands of subdivided triangles.</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><span class="term" data-term="hardware-tessellation">Hardware Tessellation</span> expands a coarse control <strong>Patch</strong> (1–32 control points) into a dense triangle mesh via three stages: (1) <strong>Hull Shader</strong> (programmable: processes control points plus a <strong>Patch Constant Function</strong> that outputs <strong>Edge Tessellation Factors</strong> and <strong>Interior Tessellation Factors</strong>); (2) <strong>Tessellator</strong> (fixed-function: subdivides a generic $[0,1]$ quad or triangle domain according to those factors); (3) <strong>Domain Shader</strong> (programmable, 1:1 per generated vertex: evaluates surface position and samples <span class="term" data-term="displacement-mapping">Displacement Maps</span>). To maintain <strong>Watertight Patch Seams</strong> (no T-junction cracks), adjacent patches must compute the <em>exact same Edge Tessellation Factor</em> along their shared edge (e.g., from shared edge-midpoint distance to camera), which is why Edge and Interior factors are decoupled.</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  Hardware subdivisions are made up of Hull Shader (Patch Constable Faction with computational side/internal subdivision factor), fixed function Tessellator and Domain Shader (1:1 evaluate new vertex and place transfer). The adjacent Patch must calculate exactly the same Edge Tescellation Actor on the sharing side to prevent T-shaped cracks.</div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Exam Insight</span>
+            <div><ul>
+                  <li><strong> Why separate the Edge Factor and Interior Factor? </strong> The internal density of a patch can be determined by its distance from the camera (or by referring to the 1D Density Texture precomputed for the patch ID). However, each edge shares with different neighbors—only by decoupling the edge subdivision factor and making the shared edges depend solely on their own properties (such as the distance from the edge's center to the camera), can we ensure that the falloff points of the two edges are completely consistent.</li>
+                  <li><strong> Displacement Map Crack Warning </strong>: Even if the topological tessellation factors are strictly equal, if the height values sampled on both sides of the UV seams in the displacement map are discontinuous, the Domain Shader will still split the same edge!</li>
+                  <li>It is a perfect match with Pillar IV's <a class="xref-pill" href="pillar-4-geometry.html#def-19-2">↗ Ch 19 Catmull–Clark Subdivision</a> (only a very light coarse control mesh is passed to the GPU).</li>
+                </ul></div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-11-4">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 11.4</span>
+              <span class="concept-name">Mesh Shaders &amp; GPU-Driven Rendering</span>
+              <span class="concept-en"> Mesh Shaders and GPU-Driven Rendering </span>
+            </div>
+            <span class="concept-source">Ch 11 · Slides 38–42</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>The traditional pipe welds the front end to the narrow door of "1 vertex into 1 vertex" and CPUs are also to tailor to Draw Call by object. The new generation <strong>Mesh Shaders</strong> simply pushs down the IA + VS + Tesellation + GS, cuts the model offline into a 32-128 vertex small group (<strong>Meshlets</strong>) and forms a piece of LOD, assembly triangle directly in the GPU with parallel working groups like Compute Shader!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>The <span class="term" data-term="mesh-shader">Mesh Shader</span> pipeline (DX12 / Vulkan) replaces IA, VS, Tessellation, and GS with an optional <strong>Task (Amplification) Shader</strong> followed by a <strong>Mesh Shader</strong> launched via <code>DrawMeshTasks</code>. Rather than 1:1 per-vertex invocation, threads cooperate in a compute-like workgroup over offline-partitioned <span class="term" data-term="meshlet">Meshlets</span> (~32–128 vertices maximizing vertex reuse). This enables <strong>GPU-Driven Rendering</strong>: per-meshlet frustum culling, backface cone culling, Hi-Z occlusion culling, and dynamic LOD selection happen entirely on the GPU before rasterization.</p>
+                <div class="formal-zh-ref"><strong> In brief: </strong> Mesh Shader replaces the traditional geometry front-end with an optional Task Shader + Mesh Shader, allowing parallel workgroups to process offline divided Meshlets (32–128 vertices). This approach enables full GPU-side viewcube/backface/occlusion clipping and LOD scheduling.</div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 12
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-12">
+          <div class="chapter-kicker">
+            <span>Chapter 12 · Geometry Level of Detail (LOD)</span>
+            <span>PDF 1–17 · Slides 1–42</span>
+          </div>
+          <h2 id="h-ch12" data-toc-label="Ch 12 · Geometry LOD">Ch 12 · Geometry Level of Detail: PM, QEM, VDPM &amp; Progressive Buffers</h2>
+          <p class="chapter-thesis">
+            Ch 11 Speaking of "Scrutinizing the rough model near", Ch 12 speaking of "Smalling the fine model far away." Putting a 1 million-face statue at a distance of 10 pixel is not only a white burning vertex calculation, but also triggers a thin triangle of waste and geometry — we need to systematically simplify the <strong> grid and achieve a real-time continuous LOD </strong>, with no changes in Pop-Free, while preserving the visual profile.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>High-resolution triangle mesh $M^n$ &amp; live camera view</div>
+            <div class="io-cell"><strong>Core Question</strong> How do you select the sides of the collapse that do not damage the appearance and smooth the details when the perspective changes?</div>
+            <div class="io-cell"><strong>Output</strong>Pop-free, view-adaptive simplified geometry friendly to GPU buffers</div>
+          </div>
+        </section>
+
+        <div class="concept-card" id="def-12-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 12.1</span>
+              <span class="concept-name">Discrete LOD, Progressive Meshes (PM) &amp; Geomorphs</span>
+              <span class="concept-en"> Discrete LOD, Progressive Mesh, and Smooth Deformation </span>
+            </div>
+            <span class="concept-source">Ch 12 · Slides 1–13</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>The simplest <strong>Discrete LOD</strong> (e.g. the <code>THREE.LOD</code> of Three.js) prepares in advance three high/middle/low static models, which are hard-cut by distance — but toggle the eye-to-eye to see the model “clap” (<strong>LOD Popping</strong>).<strong>Progressive Meshes (PM)</strong> by Hope transforms the grid into a reversible “blank tape”: each time a edge is reduced to a point, it not only stops at any level as needed, but also because each point of detail knows its counterpart in a rough model, and can slide across the linear edge of the transition period (<strong>Geomorph</strong>).</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>A <span class="term" data-term="progressive-mesh">Progressive Mesh (PM)</span> (Hoppe 96) represents an arbitrary mesh $M^n$ as a coarse base mesh $M^0$ plus an ordered sequence of invertible <strong>Vertex Split</strong> records $\text{vspl}_0, \dots, \text{vspl}_{n-1}$, obtained by reversing greedy <strong>Edge Collapses</strong> $\text{ecol}(v_s, v_t, v_s')$ (each collapse removes 1 vertex, 1 edge, and 2 triangles): $M^n \xrightarrow{\text{ecol}} \dots \xrightarrow{\text{ecol}} M^0$. Because PM maintains explicit <strong>Vertex Correspondence</strong> between a fine mesh vertex $v_j^f$ and its coarser ancestor $v_j^c$, transitions eliminate <strong>LOD Popping</strong> via continuous linear interpolation called a <span class="term" data-term="geomorph">Geomorph</span>:</p>
+                <div class="eq-block" id="eq-12-1">
+                  <div class="eq-top"><span class="eq-id">Eq 12.1 · Geomorph Interpolation</span></div>
+                  <div class="eq-math">$$v_j^G(\alpha) = (1 - \alpha)\, v_j^f + \alpha\, v_j^c, \qquad \alpha \in [0, 1]$$</div>
+                </div>
+                <div class="formal-zh-ref"><strong> In brief: </strong> Progressive mesh uses base meshes; $M^0$ Reversible vertex splitting sequence allows lossless encoding of full-resolution models (each Edge Collapse removes 1 point, 1 edge, 2 faces), supporting continuous resolution and network streaming; seamless Geomorphs can be achieved through linear interpolation using the parent-child vertex correspondence.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-12-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 12.2</span>
+              <span class="concept-name">Quadric Error Metric (QEM) &amp; Memoryless Simplification</span>
+              <span class="concept-en"> Quadratic error measurement and memoryless simplification </span>
+            </div>
+            <span class="concept-source">Ch 12 · Slides 14–22</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>The model has one hundred thousand edges. Which edge should be collapsed first, and which new vertices will result from the collapse? $\bar{\mathbf{v}}$ Where should it be placed? If you only take the midpoints of the edges, the sharp corners of the house will be rounded out. Garland &amp; Heckbert's brilliant idea is: to make each vertex remember the plane where all the triangles around it are located, and the new vertex to these planes<strong>sum of squared distances</strong>Pack in a little one. $4\times 4$ symmetric matrix $\mathbf{Q}$！Combining two points simply involves adding the two matrices together. Solving this problem $3\times 3$ The linear equation can instantly calculate the landing point of the most stable shape—it will automatically slide casually on flat ground, but firmly stick to the edges at sharp corners!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>In the <span class="term" data-term="qem">Quadric Error Metric (QEM)</span> (Garland &amp; Heckbert 97), each adjacent triangle plane $ax + by + cz + d = 0$ (normalized so $a^2+b^2+c^2=1$) is written as $\mathbf{q} = [a,b,c,d]^T$. For any homogeneous vertex $\mathbf{v} = [x,y,z,1]^T$, the squared distance to that plane is $(\mathbf{q}^T \mathbf{v})^2 = \mathbf{v}^T(\mathbf{q}\mathbf{q}^T)\mathbf{v} = \mathbf{v}^T \mathbf{K}\mathbf{v}$, where $\mathbf{K} = \mathbf{q}\mathbf{q}^T$ is a symmetric $4\times 4$ fundamental quadric. Summing over all incident planes gives per-vertex quadric $\mathbf{Q}_v = \sum_{p \in \text{planes}(v)} \mathbf{K}_p$. Collapsing $(v_1, v_2) \to \bar{v}$ uses the additive approximation $\bar{\mathbf{Q}} = \mathbf{Q}_1 + \mathbf{Q}_2$:</p>
+                <div class="eq-block" id="eq-12-2">
+                  <div class="eq-top"><span class="eq-id">Eq 12.2 · QEM Error &amp; Optimal Collapse Placement</span></div>
+                  <div class="eq-math">$$\Delta(\bar{\mathbf{v}}) = \bar{\mathbf{v}}^T \bar{\mathbf{Q}} \bar{\mathbf{v}}, \qquad \begin{bmatrix} q_{11} & q_{12} & q_{13} & q_{14} \\ q_{12} & q_{22} & q_{23} & q_{24} \\ q_{13} & q_{23} & q_{33} & q_{34} \\ 0 & 0 & 0 & 1 \end{bmatrix} \bar{\mathbf{v}} = \begin{bmatrix} 0 \\ 0 \\ 0 \\ 1 \end{bmatrix}$$</div>
+                </div>
+                <p>If the $3\times 3$ upper-left block is singular (non-invertible), fall back to the lowest-cost choice among $v_1$, $v_2$, and $(v_1+v_2)/2$. All candidate edges sit in a min-heap priority queue, repeatedly collapsing the minimum-cost edge. <strong>Memoryless QEM</strong> (Lindstrom &amp; Turk 98) recomputes quadrics solely from the <em>current</em> simplified mesh instead of accumulating historical matrices—saving memory <em>and</em> achieving lower true geometric error against the original mesh.</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  QEM uses $4\times 4$ symmetrical matrix $\mathbf{Q}$ for distance squares and coded from top point to all adjackency plane, close to $\bar{\mathbf{Q}}=\mathbf{Q}_1+\mathbf{Q}_2$ for implosion and bias to zero solvency $3\times 3$ linear system optimally (backend or mid-point in odd times); Memoryless QEM is much lower than cumulative history error when recalculating the matrix directly by the current grid.</div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Equation Anatomy</span>
+            <div><ul>
+                  <li><strong> Equivalent ellipses (Error Ellipsoids) $\mathbf{v}^T \mathbf{Q} \mathbf{v} = c$ </strong>: degradation into pancakes in flat areas (almost zero cost of moving along the cut side); pull into cigars on the crucifixion line (sliding only along the prism); and shrink to a very small sphere at the tip of the triangulation (the price is soared wherever it goes, thus protecting the sharp features of nature).</li>
+                  <li><strong> Why is memoryless more accurate? </strong> The cumulative historical surface will continue to be constrained by outdated local geometry after significant simplification; current grid recalculations always remain faithful to the current surface shape.</li>
+                </ul></div>
+          </div>
+        </div>
+
+        <figure class="bezel-frame" id="lab-12-1">
+          <div class="bezel-title">Interactive Lab 12-1 · 2D QEM Error Ellipses &amp; Optimal Vertex Placement</div>
+          <div class="bezel-inner">
+            <div id="widget-qem"></div>
+          </div>
+        </figure>
+
+        <div class="concept-card" id="def-12-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 12.3</span>
+              <span class="concept-name">View-Dependent Progressive Meshes (VDPM)</span>
+              <span class="concept-en"> Perspective-based progressive rendering grid </span>
+            </div>
+            <span class="concept-source">Ch 12 · Slides 23–30</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>For a terrain or giant model that spans kilometers, the near areas in the same frame are right in front of us, while the distant areas are on the horizon—using a single polygon for the entire scene would be a waste! <strong>View-Dependent Progressive Meshes (VDPM)</strong> allows for a fine distinction between "near areas with high contour detail" and "distant areas with much coarser rendering."</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><span class="term" data-term="vdpm">View-Dependent Progressive Meshes (VDPM)</span> (Hoppe 97) organize edge collapses into a <strong>Vertex Hierarchy</strong> (a forest whose roots are $M^0$ and leaves are $M^n$). Any valid active mesh corresponds to a cut across the forest, updated incrementally via frame-to-frame coherence subject to <strong>Legality Dependencies</strong> (splitting/collapsing a vertex requires its 4 neighboring faces $f_{n0..3}$ to exist). Selective refinement is driven by <strong>3 View-Dependent Criteria</strong>: (1) <strong>View Frustum</strong> (coarsen geometry outside the camera frustum), (2) <strong>Surface Orientation</strong> (coarsen back-facing regions), and (3) <strong>Screen-Space Geometric Error</strong> (refine until projected deviation is within e.g. $0.5\text{ px}$, keeping silhouettes crisp while collapsing distant interiors—e.g., 69,473 $\to$ 10,528 faces).</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  VDPM uses local deflation and fragmentation of forest management at the apex level to satisfy the legitimacy of 4 segments of forests, relying on and updated with consistent framework increments; local detail is determined by three judgements (e.g. 0.5 px) on the geometrical error of view and direction to screen space, both inside and outside of view.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-12-4">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 12.4</span>
+              <span class="concept-name">Progressive Buffers (PB) &amp; GPU-Friendly Continuous LOD</span>
+              <span class="concept-en"> Progressive Buffering and GPU-Friendly Continuous LOD </span>
+            </div>
+            <span class="concept-source">Ch 12 · Slides 31–42</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>VDPM, albeit in the extreme range, has to be scaled by CPU in the forest to re-up and upload dynamic indices, blocking the static display buffers that modern GPU likes. <strong>Progressive Buffers (PB)</strong> (Sander &amp; Mitchell, the classic paper of this class!) cuts the net to a few local Patches, each LOD pre-cafessing in the visible, using <strong> double vertex Buffer </strong> to get Vertex Shader to smooth himself on GPU Geomorph!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><span class="term" data-term="progressive-buffers">Progressive Buffers (PB)</span> (Sander &amp; Mitchell 05) partition a mesh into patches; each patch LOD is stored in static GPU memory as one Index Buffer paired with <strong>two vertex-aligned Vertex Buffers</strong>: a <strong>Fine VB</strong> (current LOD vertices) and a <strong>Coarse Parent VB</strong> (each vertex's coarser target position/normal/UV, using vertex duplication where needed). In the Vertex Shader, each vertex computes its own camera distance $d$ and geomorphs smoothly via <code>smoothstep</code> and <code>mix</code>. Two critical guarantees: (1) <strong>Crack-Free Patch Boundaries</strong> — vertices shared across adjacent patches have identical world coordinates, so they compute the exact same distance $d$ and geomorph factor $\alpha$; (2) <strong>Safe Buffer Switching</strong> — switching a patch to its coarser buffer only once its center exceeds the geomorph end distance plus $R$ (maximum patch bounding-sphere radius) guarantees every vertex inside the patch has already reached $\alpha = 1$, enabling pop-free transitions and out-of-core streaming.</p>
+                <div class="formal-zh-ref"><strong> In brief: </strong> Progressive Buffers involve pre-storing a static Index Buffer and an aligned Fine/Coarse dual Vertex Buffer according to the patch. The vertex shader blends these buffers smoothly based on the camera distance of each individual vertex. The shared boundary points have consistent distances, resulting in no cracks. The next buffer level is only switched after the deformation endpoint of the patch center is reached, and the maximum bounding radius is added. $R$ This ensures that all buffers are updated uniformly without any jumps. $\alpha=1$ There are no jumps in the blending process.</div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 13
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-13">
+          <div class="chapter-kicker">
+            <span>Chapter 13 · Real-Time Shadows</span>
+            <span>PDF 1–16 · Slides 1–43</span>
+          </div>
+          <h2 id="h-ch13" data-toc-label="Ch 13 · Real-Time Shadows">Ch 13 · Real-Time Shadows: Planar Projection, Shadow Volumes &amp; Shadow Maps</h2>
+          <p class="chapter-thesis">
+            In the local lighting model of Ch 08, each surface fragment only calculates the angle with the light source, without considering anything in between that might block the light—as a result, the tennis player who jumps up looks like floating in mid-air, losing the spatial anchor point with the ground. This chapter delves into the three classic shadowing algorithms in real-time graphics and the <strong>PCF</strong> filtering method.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Scene occluders, receivers, light source &amp; camera depth</div>
+            <div class="io-cell"><strong>Core Question</strong> How to determine surface points within a frame-millisecond budget? $p$ How about the visibility of light sources? $s(p)$?</div>
+            <div class="io-cell"><strong>Output</strong>Shadow factor $s(p)\in[0,1]$ gating Direct (Diffuse + Specular) lighting</div>
+          </div>
+        </section>
+
+        <div class="concept-card" id="def-13-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 13.1</span>
+              <span class="concept-name">Umbra, Penumbra &amp; Shadow-Modulated Phong Equation</span>
+              <span class="concept-en"> The object, semi-object, and shadow are modulated by the illumination equation. </span>
+            </div>
+            <span class="concept-source">Ch 13 · Slides 1–8</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Shadows are not only decorative, but also critical clues to the relative height of the brain (e.g., how high a jumper is off the ground), to the size of a condensed shape and light source. The point source is only a sharp edge <strong> film </strong>; an area of light produces <strong> penumbra (Penumbra) </strong> from light to dark and transition. And the real area of the shadow is by no means pure black $0$ — environmental light still shines inside the shadow!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>The <span class="term" data-term="umbra-penumbra">Umbra</span> is the region completely occluded from a light source (producing hard shadows from point/directional lights), while the <strong>Penumbra</strong> is the partially occluded transition zone produced by <strong>Area Lights</strong> (soft shadows). Extending the <a class="xref-pill" href="pillar-2-pipeline.html#eq-8-1">↗ Eq 8.1 Phong Illumination Model</a>, the visibility factor $s(p) \in [0, 1]$ ($0$ = fully shadowed, $1$ = fully lit) modulates <em>only</em> the direct Diffuse and Specular terms—<strong>never the Ambient term</strong>:</p>
+                <div class="eq-block" id="eq-13-1">
+                  <div class="eq-top"><span class="eq-id">Eq 13.1 · Shadow-Modulated Phong Equation</span></div>
+                  <div class="eq-math">$$C(p) = k_a L_a \;+\; s(p)\Bigl[\, k_d (\hat{\mathbf{n}}\cdot\hat{\mathbf{l}})\, L_d + k_s (\hat{\mathbf{r}}\cdot\hat{\mathbf{v}})^\alpha L_s \,\Bigr]$$</div>
+                </div>
+                <div class="formal-zh-ref"><strong> In brief: </strong> The umbra is the area where light is completely blocked, while the penumbra is the soft transition area under a surface light source where part of the area is blocked. The shadow visibility factor $s(p)\in[0,1]$ is only multiplied with the Diffuse and Specular direct light terms, and never with the Ambient ambient light.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-13-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 13.2</span>
+              <span class="concept-name">Planar Projection Shadows (Blinn)</span>
+              <span class="concept-en"> Plane Projection Shadow Matrix </span>
+            </div>
+            <span class="concept-source">Ch 13 · Slides 9–16</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>If the shadow only falls on a flat surface, the fastest way is to directly "flatten" the 3D vertices of the projected object along the direction of the light onto the surface, and then re-color them with a dark semi-transparent effect ($c &lt; 1$). This flattening action can actually be directly incorporated into the Vertex Shader using just a $4\times 4$ homogeneous matrix.</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><span class="term" data-term="planar-shadow">Planar Projection Shadows</span> (Blinn) project every occluder vertex $\mathbf{v}$ along the light ray onto a flat receiver plane $\mathbf{n}\cdot\mathbf{x} = d$ using a single $4\times 4$ projection matrix (parallel projection for directional light $\hat{\mathbf{l}}$; perspective projection for point light $\mathbf{L}$):</p>
+                <div class="eq-block" id="eq-13-2">
+                  <div class="eq-top"><span class="eq-id">Eq 13.2 · Directional &amp; Point Planar Shadow Projections</span></div>
+                  <div class="eq-math">$$\mathbf{v}_s^{\text{dir}} = \mathbf{v} - \frac{\mathbf{n}\cdot\mathbf{v} - d}{\mathbf{n}\cdot\hat{\mathbf{l}}}\,\hat{\mathbf{l}}, \qquad \mathbf{v}_s^{\text{pt}} = \mathbf{L} + \frac{d - \mathbf{n}\cdot\mathbf{L}}{\mathbf{n}\cdot(\mathbf{v} - \mathbf{L})}\,(\mathbf{v} - \mathbf{L})$$</div>
+                </div>
+                <p>The projected shadow mesh is drawn with subtractive/multiplicative darkening. <strong>Two required fixes</strong>: (1) co-planar <strong>Z-Fighting</strong> with the floor $\to$ apply a small depth bias/offset; (2) <strong>Shadow Overrun</strong> extending beyond a finite floor polygon $\to$ clip using the <a class="xref-pill" href="pillar-2-pipeline.html#def-10-2">↗ Def 10.2 Stencil Buffer</a> (write <code>1</code> on floor, draw shadows only where <code>stencil == 1</code>). Limitations: flat planar receivers only, <strong>no self-shadowing</strong>, and double-darkening if overlapping shadow triangles blend twice without stenciling.</p>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  plane projection shadow $4\times 4$ matrix crushes occusion objects along parallel or light rays to plane $\mathbf{n}\cdot\mathbf{x}=d$ (with $(\mathbf{n}\cdot\hat{\mathbf{l}})\mathbf{I}-\hat{\mathbf{l}}\mathbf{n}^T$ block $3\times 3$ on the left of the parallel light matrix); depth bias against Z-Fighting, punching the limited edge of the floor with Stencil Buffer; receiving only the flat and not supporting self-shading.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-13-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 13.3</span>
+              <span class="concept-name">Shadow Volumes (Crow) &amp; Hardware Stencil Algorithm</span>
+              <span class="concept-en"> Shadow Body and Hardware Template Counting Algorithm </span>
+            </div>
+            <span class="concept-source">Ch 13 · Slides 17–26</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>To cast shadows on arbitrary concave surfaces or even on oneself, one can enclose all the "unlit 3D air columns" behind the backlit side of the occluder into a semi-infinite geometry—<strong>Shadow Volume</strong>. When the camera's line of sight points at a surface point $p$, each passage through the shadow volume is $+1$, and each exit is $-1$. If the counter is still greater than $0$ when reaching $p$, it indicates that $p$ is still trapped in the shadow!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><span class="term" data-term="shadow-volume">Shadow Volumes</span> (Crow) extrude an occluder's <strong>silhouette edges</strong> away from the light to form enclosing shadow polygons. A naive 1-bit parity toggle fails in three ways: (1) camera inside a shadow volume, (2) boundary self-shadowing on the occluder itself, and (3) <strong>overlapping shadow volumes</strong> ($0 \to 1 \to 0$ wrongly marks shadowed regions as lit). Using a <strong>Signed Counter</strong> (initialized to the number of volumes containing the eye, $+1$ entering front face, $-1$ exiting back face; counter $> 0 \implies$ shadowed) fixes all three. The <strong>5-Step Hardware Stencil Pass</strong> executes as:</p>
+                <ol>
+                  <li><strong>Ambient Pass</strong>: Render scene with ambient light only $\to$ populates the Z-Buffer with nearest visible depths.</li>
+                  <li><strong>Init Stencil</strong>: Initialize Stencil Buffer to the number of shadow volumes containing the camera.</li>
+                  <li><strong>Volume Front Faces (<code>INCR</code>)</strong>: Draw front-facing shadow volume polygons with Z-test <code>&lt;</code> and <em>Depth Write OFF</em> $\to$ increment stencil. <em>(Must precede back faces so an unsigned stencil buffer never wraps/underflows below 0!)</em></li>
+                  <li><strong>Volume Back Faces (<code>DECR</code>)</strong>: Draw back-facing shadow volume polygons with Z-test <code>&lt;</code> and <em>Depth Write OFF</em> $\to$ decrement stencil.</li>
+                  <li><strong>Direct Lighting Pass</strong>: Render Diffuse + Specular pass with Z-test <code>EQUAL</code> and Stencil test <code>EQUAL 0</code>.</li>
+                </ol>
+                <p><strong>Trade-offs</strong>: <strong>Hybrid precision</strong> (object-space volumes + pixel-exact image-space stencil $\implies$ zero aliasing and zero depth bias), works on arbitrary curved surfaces with self-shadowing; primary bottleneck is massive <strong>Fill Rate</strong> (e.g., ~50% of frame time in Doom 3; mitigated by silhouette-only extrusion, max distance cap, and view-volume clipping).</p>
+                <div class="formal-zh-ref"><strong> In brief: </strong> Shadow bodies extrude along the light-blocking direction, forming 3D shadow columns. The hardware Stencil technique uses signed counts to overcome the three major flaws of the 1-bit parity method in overlapping shadow bodies, within the camera, and at self-borders. The standard 5-step method first draws the front INCR and then the back DECR, preventing underflow in unsigned buffers. It has the advantage of pixel-level sharpness and zero jaggedness, but is limited by the high Fill Rate overhead.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-13-4">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 13.4</span>
+              <span class="concept-name">Shadow Maps (Williams), Depth Bias &amp; PCF</span>
+              <span class="concept-en"> Shadow Mapping, Depth Bias, and Percentage Asymptotic Filtering </span>
+            </div>
+            <span class="concept-source">Ch 13 · Slides 27–43</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Move the camera temporarily to the position of the light source to take a "depth-only" photo—<strong>Shadow Map</strong>! The depth recorded in the image, $D_L$, is the nearest surface that light can directly reach. When rendering any pixel in the main camera, $p$, also transform $p$ into the light source coordinate system to calculate its distance from the light source, $D_E$: If $D_L &lt; D_E$ is present, it indicates that someone has blocked the light, and $p$ is located in the shadow! It doesn’t require any geometric complexity or have a fill rate issue. It is the absolute mainstream in current real-time engines, but it also brings two classic image spatial flaws.</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p><span class="term" data-term="shadow-map">Shadow Mapping</span> (Williams) is a two-pass image-space technique: <strong>Pass 1</strong> renders scene depth $D_L(s,t)$ from the light's viewpoint into a Depth FBO; <strong>Pass 2</strong> renders from the camera, transforms each fragment into light clip space to obtain $(s,t,D_E)$, and tests visibility against $D_L(s,t)$. <strong>Additive Shadow Mapping</strong> (hardware standard) performs this test in the fragment shader to gate only Diffuse/Specular, whereas <strong>Subtractive Shadow Mapping</strong> warps the final image in screen space (constant cost like Deferred, but wrongly darkens ambient light). Two core artifacts &amp; remedies:</p>
+                <ul>
+                  <li><strong>Self-Shadowing (Shadow Acne)</strong>: Quantized texel depth $D_L$ and interpolated fragment depth $D_E$ suffer floating-point/slope mismatch, making a sunlit surface shadow itself. Fix with a small <strong>Depth Bias $\epsilon$</strong>: shadowed iff $D_L(s,t) &lt; D_E - \epsilon$. Too small $\implies$ acne stripes; too large $\implies$ detached/missing contact shadows.</li>
+                  <li><strong>Shadow Aliasing &amp; <span class="term" data-term="pcf">Percentage Closer Filtering (PCF)</span></strong> (Reeves et al.): Coarse shadow-map texels produce blocky jagged edges up close. <strong>Never pre-average neighboring depths $D_L$</strong> (averaging foreground and background depths invents meaningless mid-air depth and still yields a binary 0/1 edge!). Instead, PCF performs individual binary depth comparisons across a $k\times k$ window $W$ and averages the <em>binary visibility results</em>:</li>
+                </ul>
+                <div class="eq-block" id="eq-13-3">
+                  <div class="eq-top"><span class="eq-id">Eq 13.3 · Percentage Closer Filtering (PCF)</span></div>
+                  <div class="eq-math">$$s(p) = \frac{1}{k^2} \sum_{(i,j)\in W} \mathbf{1}\bigl[\, D_L(s_i, t_j) \ge D_E - \epsilon \,\bigr]$$</div>
+                </div>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  shadow Map is rendered twice - from a light source perspective first, producing depth maps $D_L$, then projecting fragment to light space from a camera perspective $D_E$. Shadow Acne is offset by $\epsilon$ mitigation (too large and then removed); sawn by CPF mitigation - the critical average depth must be compared by texel and then the visible results $0/1$.</div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Area Lights</span>
+            <div>Physically real <strong>Soft Shadows</strong> can be achieved by sampling $N$ light sources on the face light and superstising a number of Shadow Maps, but at a cost of $N$ linear surges; real-time renderings often take the near softened edges of the PCF of a larger filter core.</div>
+          </div>
+        </div>
+
+        <figure class="bezel-frame" id="lab-13-1">
+          <div class="bezel-title">Interactive Lab 13-1 · Shadow Map Depth Bias (Acne vs. Detached) &amp; PCF Lab</div>
+          <div class="bezel-inner">
+            <div id="widget-shadowmap"></div>
+          </div>
+        </figure>
+
+        <div class="table-scroll">
+          <table class="editorial-table">
+            <thead>
+              <tr>
+                <th>Algorithm</th>
+                <th>Receiver / Self-Shadow</th>
+                <th>Precision &amp; Aliasing</th>
+                <th>Main Bottleneck</th>
+                <th>Signature Artifact &amp; Fix</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Planar Projection</strong> (Blinn)</td>
+                <td>Flat plane ONLY · No self-shadow</td>
+                <td>Object precision · Sharp</td>
+                <td>Extra geometry pass per planar receiver</td>
+                <td>Z-Fighting (depth offset) &amp; Floor Overrun (Stencil mask)</td>
+              </tr>
+              <tr>
+                <td><strong>Shadow Volumes</strong> (Crow)</td>
+                <td>Arbitrary curved · Full self-shadow</td>
+                <td>Hybrid (pixel-exact stencil) · Zero aliasing</td>
+                <td><strong>Fill Rate</strong> (~50% frame in Doom 3)</td>
+                <td>Overlapping volumes &amp; stencil underflow (Signed Counter, Front INCR before Back DECR)</td>
+              </tr>
+              <tr>
+                <td><strong>Shadow Maps</strong> (Williams)</td>
+                <td>Arbitrary curved · Full self-shadow</td>
+                <td>Image precision (texel grid) · Aliasing near camera</td>
+                <td>Extra depth pass + shadow-map memory/res</td>
+                <td>Self-Shadowing Acne (Depth Bias $\epsilon$) &amp; Jagged edges (<strong>PCF</strong>)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             CHAPTER 14
+             ================================================================ -->
+        <section class="chapter-banner" id="ch-14">
+          <div class="chapter-kicker">
+            <span>Chapter 14 · Virtual Reality &amp; Stereo Rendering</span>
+            <span>PDF 1–17 · Slides 1–42</span>
+          </div>
+          <h2 id="h-ch14" data-toc-label="Ch 14 · VR &amp; Stereo">Ch 14 · VR &amp; Stereo Rendering: Off-Axis Projection, Anaglyph &amp; Reprojection</h2>
+          <p class="chapter-thesis">
+            Monocular rendering requires only one set of View and Projection matrices, while the human eye perceives depth through the simultaneous observation of two eyes, each about 6.5 cm apart. This chapter explains why the intuitively most natural "Toe-In" rotation actually causes dizziness, and precisely derives the <strong>Off-Axis Stereo Matrices</strong> for zero vertical parallax.
+          </p>
+          <div class="io-strip">
+            <div class="io-cell"><strong>Input</strong>Physical screen $(w, h)$, viewer distance $d$, eye separation $\text{IPD}$</div>
+            <div class="io-cell"><strong>Core Question</strong> How do you construct a double-eye view with a protection matrix without creating a vertical parallax to restore a stereo feeling?</div>
+            <div class="io-cell"><strong>Output</strong>Left/Right Off-Axis views, multi-pass Anaglyph, or reprojected stereo frame</div>
+          </div>
+        </section>
+
+        <p>
+          The history of stereoscopic vision is much older than GPUs: in 1838, <strong>Wheatstone Stereoscope</strong> (the direct predecessor of modern Google Cardboard) first used lenses to display different images to both eyes; in 1968, <strong>Ivan Sutherland</strong> created the first optical perspective HMD (a 1-inch CRT display + head tracking); in 1995, Nintendo's Virtual Boy failed due to insufficient computing power, and it wasn't until 2012, with high-resolution OLED displays and GPU performance, that modern VR was truly revolutionized.
+        </p>
+
+        <div class="concept-card" id="def-14-1">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 14.1</span>
+              <span class="concept-name">Stereo Display Technologies, Parallax &amp; Why Toe-In Fails</span>
+              <span class="concept-en"> Stereo display technology, parallax types and the limitations of internal rotation </span>
+            </div>
+            <span class="concept-source">Ch 14 · Slides 6–22</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>When an object is exactly on the screen plane, the left and right eye projections coincide ( <strong>Zero Parallax</strong> ); when the object falls in front of the screen, the lines of sight of the left and right eyes intersect, and the object image "floats" on the screen ( <strong>Negative Parallax</strong> ); when the object falls behind the screen, <strong>Positive Parallax</strong> occurs. The key physiological principle is: <strong> Humans use only horizontal parallax to judge depth </strong>! If you use the simple <strong>Toe-In</strong> method to rotate the left and right cameras towards the center of the scene, the two virtual image planes will no longer be coplanar—the same point in the four corners of the screen will have a vertical displacement ( <strong>Vertical Parallax</strong> ). After watching for a few minutes, you will experience eye pain and dizziness!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>Four glasses-based stereo technologies deliver separate left/right images: (1) <strong>Anaglyph</strong> (passive red-cyan color filters; cheap, works on any display, causes color distortion—<strong>Monochrome</strong> sets $I(r)=L,\; I(g,b)=R$, while <strong>Full-Color</strong> sets $I(r)=L(r),\; I(g,b)=R(g,b)$); (2) <strong>Polarization</strong> (passive e.g. RealD; preserves color, requires polarization-preserving screen and degrades under head tilt); (3) <strong>Active Shutter Glasses</strong> (synchronized LCD temporal multiplexing at $\ge 120\text{ Hz}$; crisp full-color 3D, heavier/costlier); (4) <strong>Chromatic Filters</strong> (Dolby narrow-band spectral separation). In camera modeling, naive <strong>Toe-In</strong> rotates left and right cameras inward toward a convergence point, tilting their image planes relative to one another and introducing <strong>Vertical Parallax (keystone distortion)</strong>—which violates human horizontal-only stereo fusion and causes severe visual discomfort.</p>
+                <div class="formal-zh-ref"><strong> In brief: </strong> The four major stereography techniques include red-blue contrast (monochrome/custom color), polarization (sensitive to head rotation, requires special screens), active shutter (time-division multiplexing with ≥120 Hz), and narrow-band spectral filters. In stereoscopic imaging, the object's position on the screen (front of the screen, back of the screen) corresponds to zero, negative, or positive anamorphic errors respectively. Toe-In rotation of the camera can lead to non-parallel imaging surfaces and vertical anamorphic errors (trapezoidal distortion), causing visual fatigue.</div>
+          </div>
+        </div>
+
+        <div class="concept-card" id="def-14-2">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 14.2</span>
+              <span class="concept-name">Correct Off-Axis Stereo View &amp; Projection Matrices</span>
+              <span class="concept-en"> Correct off-axis asymmetric binocular matrix </span>
+            </div>
+            <span class="concept-source">Ch 14 · Slides 23–28</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>Since a rotating camera will distort the image planes, it is <strong> to absolutely not rotate the camera </strong>! Place the world origin at the center of the physical monitor, and the left and right eyes only undergo pure translation along the $x$ axis, keeping the lines of sight of both eyes strictly parallel. Then, each constructs a "asymmetric frustum" that just frames the same boundary of the physical screen—this way, the two image planes 100% coincide, completely eliminating vertical parallax!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <p>With the coordinate origin at the center of a display screen of width $w$ and height $h$, viewer distance $d$ along $+z$, and inter-pupillary distance $\text{IPD}$ (eyes at $(\pm\text{IPD}/2, 0, d)$), <span class="term" data-term="off-axis-stereo">Off-Axis Stereo Projection</span> uses <strong>pure-translation View Matrices</strong> (zero rotation, parallel image planes):</p>
+                <div class="eq-block" id="eq-14-1">
+                  <div class="eq-top"><span class="eq-id">Eq 14.1 · Off-Axis Stereo View Matrices</span></div>
+                  <div class="eq-math">$$\mathbf{V}_R = \mathbf{T}\!\left(-\frac{\text{IPD}}{2},\, 0,\, -d\right), \qquad \mathbf{V}_L = \mathbf{T}\!\left(+\frac{\text{IPD}}{2},\, 0,\, -d\right)$$</div>
+                </div>
+                <p>By similar triangles projecting the physical screen edges $[-w/2, +w/2] \times [-h/2, +h/2]$ onto the near clipping plane $z_{\text{near}}$, the symmetric vertical bounds and <strong>asymmetric horizontal frustum bounds</strong> (<a class="xref-pill" href="pillar-2-pipeline.html#eq-6-1">↗ Eq 6.1 Perspective Matrix</a>) are:</p>
+                <div class="eq-block" id="eq-14-2">
+                  <div class="eq-top"><span class="eq-id">Eq 14.2 · Asymmetric Off-Axis Frustum Bounds</span></div>
+                  <div class="eq-math">$$\text{top} = z_{\text{near}}\frac{h}{2d}, \qquad \text{bottom} = -z_{\text{near}}\frac{h}{2d}$$
+                  $$\text{right}_R = z_{\text{near}}\frac{w - \text{IPD}}{2d}, \qquad \text{left}_R = -z_{\text{near}}\frac{w + \text{IPD}}{2d}$$
+                  $$\text{right}_L = z_{\text{near}}\frac{w + \text{IPD}}{2d}, \qquad \text{left}_L = -z_{\text{near}}\frac{w - \text{IPD}}{2d}$$</div>
+                </div>
+                <div class="formal-zh-ref"><strong> In brief: </strong> uses the screen center as the origin, and the left and right eye view matrices only perform pure translation. $(\pm\text{IPD}/2, 0, -d)$ maintains the parallel nature of the image plane; the four corners of the physical screen are scaled to the near plane by similar triangles. $z_{\text{near}}$ This results in an Off-Axis projection cone with a symmetric upper boundary and asymmetric lower boundary.</div>
+          </div>
+          <div class="concept-scope">
+            <span class="concept-scope-label">Sign Sanity Check</span>
+            <div>Memory know-how: The right eye is in $+x$ direction $\text{IPD}/2$, so the right eye is closer to the screen <strong> right edge </strong> (horizontal distance $\frac{w}{2}-\frac{\text{IPD}}{2} = \frac{w-\text{IPD}}{2}$), further from the screen <strong> left edge </strong> ($\frac{w+\text{IPD}}{2}$); the left eyeglass is fine!</div>
+          </div>
+        </div>
+
+        <figure class="bezel-frame" id="lab-14-1">
+          <div class="bezel-title">Interactive Lab 14-1 · Toe-In (Vertical Parallax Error) vs. Off-Axis Stereo Frustum</div>
+          <div class="bezel-inner">
+            <div id="widget-stereo"></div>
+          </div>
+        </figure>
+
+        <div class="concept-card" id="def-14-3">
+          <div class="concept-header">
+            <div class="concept-title-group">
+              <span class="concept-id">Def 14.3</span>
+              <span class="concept-name">Multi-Pass Anaglyph, Inter-Eye Reprojection &amp; WebXR</span>
+              <span class="concept-en"> Multi-pass red-blue stereography, binocular projection, and WebXR </span>
+            </div>
+            <span class="concept-source">Ch 14 · Slides 29–42</span>
+          </div>
+                    <div class="concept-intuition">
+            <span class="concept-layer-label">Intuition
+            <p>In WebGL/GPU, the most direct issue with land-based binocular rendering is the doubling of the workload (and VR headsets also require high frame rates to avoid motion sickness). For red-green stereography, channel masks or dual FBO synthesis can be used; while for high-performance VR, the principle of high overlap between left and right eye images can be utilized, where the left eye's data is processed first, and then the pixels are "transferred" to the right eye based on depth!</p>
+          </div>
+          <div class="concept-formal">
+            <span class="concept-layer-label">Formal Definition (Exam-Ready English)</span>
+            <ul>
+                  <li><strong>Multi-Pass Anaglyph</strong>: (A) <em>Direct Color Write-Masking</em> — enable Red channel mask only, render Left eye; <strong>clear Depth Buffer ONLY (never clear Color Buffer!)</strong>; enable Green+Blue mask, render Right eye. (B) <em>Dual-FBO Compositing</em> — render Left eye to <code>FBO1</code> and Right eye to <code>FBO2</code>, then draw a full-screen quad sampling <code>vec4(L.r, R.g, R.b, 1.0)</code>.</li>
+                  <li><strong><span class="term" data-term="inter-eye-reprojection">Inter-Eye Reprojection</span></strong>: Exploit stereo coherence (cf. <a class="xref-pill" href="pillar-2-pipeline.html#def-10-4">↗ Def 10.4 Temporal/Spatial Coherence</a>) by rendering the Left eye and reprojecting pixels via depth into the Right eye (low miss rate). <strong>Crucial shading rule</strong>: cache <em>view-independent</em> terms (Albedo / Diffuse) only, and <strong>recompute view-dependent terms (Specular highlights)</strong> for the Right eye!</li>
+                  <li><strong>Foveated Rendering &amp; Three.js WebXR</strong>: Foveated rendering concentrates shading resolution where the user's gaze focuses. In Three.js, enabling WebXR requires three hooks: <code>renderer.xr.enabled = true</code>, attaching <code>VRButton.createButton(renderer)</code>, and replacing <code>requestAnimationFrame</code> with <code>renderer.setAnimationLoop(...)</code>.</li>
+                </ul>
+                <div class="formal-zh-ref"><strong>In brief:</strong>  Multiple times the red chronography can be used for colour masking (the eye is only colourless) or double FBO full screen synthesis; Diffuse/Albedo, which is not relevant when the eye is recalculated, must recalculate with perspective; Three.js access to WebXR needs to access xr, add VRButton and change to setAnimationLop.</div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             LEVEL 3: PILLAR III SYNTHESIS PROBLEMS
+             ================================================================ -->
+        <section class="problem-card" id="prob-3-1">
+          <div class="problem-kicker">Problem 3.1 · Large-Scale Adaptive Terrain &amp; Shadow Pipeline</div>
+          <h3>The problem is that you need to render a mountainous terrain that spans several kilometers in a real-time engine. The foreground requires rich details, while the background frames need to be stable, without cracks or jumps. Additionally, smooth dynamic shadows need to be projected in the valleys. How can you combine the mechanisms described in Ch 11–13?</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="#def-11-3">↗ Def 11.3 Tessellation Seams</a>
+            <a class="xref-pill" href="#def-12-4">↗ Def 12.4 Progressive Buffers</a>
+            <a class="xref-pill" href="#def-13-4">↗ Def 13.4 Shadow Maps &amp; PCF</a>
+          </div>
+          <ol>
+            <li><strong> Proximity dynamic finening (Ch 11 Hardware Tessellation) </strong>: In Hull Shader's Patch Constable Faction, <strong>Edge Tessellation Factor</strong> of each shared edge is determined only by the distance from the midpoint of the edge to the camera (with <strong>Interior Factor</strong> decoupling) to ensure that the adjacent terrain block is rigidly warertight free of T-shaped cracks; Displacement Map lifting ridges in Domain Shader.</li>
+            <li><strong> Progressive Buffers for long-range scenes without jump changes (Chapter 12) </strong>: Save the pre-simplified QEM grid as a static Fine VB + Coarse Parent VB, and in the Vertex Shader, handle the switch between coarse and fine buffers based on the distance between individual vertices. <code>smoothstep</code> Geomorph (shared edge vertices with the same distance, no cracks across blocks); only switch between coarse and fine buffers when the center distance of patches exceeds the deformation threshold from the camera. $+ R$ (Maximum bounding box radius of patches) ensures a safe transition between coarse and fine buffers, avoiding any popping issues.</li>
+            <li><strong> Complex Ambient Occlusion Shadows (Ch 13 Shadow Maps + PCF) </strong>: Exclude Planar Projection for mountainous areas, and under high number of faces, Shadow Volumes can increase Fill Rate. Therefore, choose <strong>Additive Shadow Mapping</strong>: Moderate addition. <strong>Depth Bias $\epsilon$</strong>: Eliminate slope Shadow Acne, and use <strong>PCF</strong> to take the average of the binary comparison results of neighboring areas, soften the shadow boundaries, and avoid polluting the Ambient.</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: If we switch to Shadow Volumes in the above shadow pipeline, why is it highly likely that performance will plummet, even without considering the overhead of contour extraction?</summary>
+            <div class="accordion-body">
+              <p>Because the high-middle ridge and the forest will squeeze out the huge shadow volume polygon across the screen, each pixel may be covered repeatedly by dozens of layers of shadow volumes, with the <strong> Fill Rate (pixel filling ratio) </strong> of GPU instantaneously filled -- just as shadow volume is measured in Doom 3 for nearly 50% frame time.</p>
+            </div>
+          </details>
+        </section>
+
+        <section class="problem-card" id="prob-3-2">
+          <div class="problem-kicker">Problem 3.2 · Exam Bug Diagnosis (Shadows &amp; VR Stereo)</div>
+          <h3>Four students each encountered a typical pitfall while implementing the after-class project for Ch 13–14. Please identify the root causes and precise solutions for each issue:</h3>
+          <div class="chip-row">
+            <a class="xref-pill" href="#def-13-3">↗ Def 13.3 Stencil Order</a>
+            <a class="xref-pill" href="#def-13-4">↗ Def 13.4 PCF Rule</a>
+            <a class="xref-pill" href="#def-14-2">↗ Def 14.2 Off-Axis Stereo</a>
+            <a class="xref-pill" href="#def-14-3">↗ Def 14.3 Reprojection</a>
+          </div>
+          <ol>
+            <li><strong> Bug A (Strange black patches appearing on the entire floor in Shadow Volumes) </strong>: The student drew the shadow bodies' Back Faces (<code>DECR</code>) first in the Stencil Pass, and then the Front Faces (<code>INCR</code>). <strong> Reason </strong>: The unsigned Stencil Buffer starts as $0$. Reducing it by 1 causes an overflow (Wrap/Clamp), which damages the counter value! <strong> Fix </strong>: Strictly draw the Front Faces first, and then the Back Faces. <code>INCR</code> <code>DECR</code>.</li>
+            <li><strong> Bug B (When the Shadow Map is turned on with Gaussian blurring, the shadow edges still appear jagged). </strong>: The student processed the Shadow Map depth map first. $3\times 3$ The result is the average filter, then compared with $D_E$. <strong> Reason </strong>: Taking the average of depth values creates a false half-space depth, and subsequent single comparisons still output a hard texture. <code>&lt;</code> Comparison still results in a hard texture. $0$ Or $1$! <strong> Fix </strong>: Use <strong>PCF</strong> (first perform 9 binary comparisons per texel, then average the 9 results). $0/1$ Result.</li>
+            <li><strong> Bug C (VR demonstration causes dizziness after 3 minutes, diagonal artifacts and misalignment) </strong>: Students align the left and right eye cameras towards the center of the scene. <code>lookAt(origin)</code> Reason: <strong> Causes </strong>: Results in <strong>Toe-In</strong> rotation, the binocular image planes are no longer parallel, introducing physiological incompatibility with <strong> vertical parallax </strong>! <strong> Fix </strong>: Switch to a pure translation view matrix + <strong> off-axis asymmetric projection matrix </strong> (Eqs 14.1–14.2).</li>
+            <li><strong> Bug D (Inter-Eye Reprojection: The right-eye metal highlight position is misaligned and appears blurry) </strong>: The student directly applies the complete Phong color after calculating the left eye to the right eye. <strong> Reason </strong>: <strong> Specular highlights are highly dependent on the line-of-sight vector. $\hat{\mathbf{v}}$ </strong>, since the positions of the left and right eyes are different, the highlights will inevitably move! <strong> Fix </strong>: Only cache the Albedo/Diffuse that does not depend on the viewing angle, and recalculate the Specular for the right eye independently.</li>
+          </ol>
+
+          <details class="detail-accordion">
+            <summary>Self-Check: When rendering a red-blue Anaglyph using Color Write-Masking twice, what will be seen on the screen if the <code>gl.clear(COLOR_BUFFER_BIT | DEPTH_BUFFER_BIT)</code> is called upon conveniently in the right front of the viewer?</summary>
+            <div class="accordion-body">
+              <p>The image of the left eye just entered in the red channel will be completely emptied and the screen will end up with a single image of the right eye (G+B). The correct approach is between the two eyes <strong> only for Deep Buffer (<code>DEPTH_BUFFER_BIT</code>), never for Color Buffer </strong>.</p>
+            </div>
+          </details>
+        </section>
+
+        <div class="takeaway-box">
+          <strong class="box-kicker">Pillar III Recap · Advanced Real-Time Rendering</strong>
+          <p>
+            <strong>Ch 11</strong>: Unified Shader cores power GS (1:$k$, re-serialization limit, Stream Out + <code>DrawAuto</code>), Hardware Tessellation (decoupled Edge vs. Interior factors for watertight seams + Domain Displacement), and Mesh Shaders (Meshlets + GPU-driven culling).<br>
+            <strong>Ch 12</strong>: Progressive Meshes ($\text{ecol}/\text{vspl}$ + Geomorphs) paired with QEM ($\bar{\mathbf{Q}}=\mathbf{Q}_1+\mathbf{Q}_2$, Memoryless beats history), VDPM (3 view criteria), and Progressive Buffers (Fine/Coarse dual VB, safe switch beyond $+R$).<br>
+            <strong>Ch 13–14</strong>: Shadow factor $s(p)$ gates Direct lighting ONLY; compare Planar vs. Stencil Shadow Volumes (Fill Rate) vs. Shadow Maps (Bias $\epsilon$ + PCF). Stereo VR forbids Toe-In vertical parallax — use pure-translation View + Asymmetric Off-Axis Projection, and never cache view-dependent Specular across eyes.
+          </p>
+        </div>
+
+        <nav class="pager-nav" aria-label="Page navigation">
+          <a class="pager-link" href="pillar-2-pipeline.html">
+            <span class="pager-dir">← Previous Pillar</span>
+            <span class="pager-title">Pillar II · Core Pipeline (Ch 05–10)</span>
+          </a>
+          <a class="pager-link" href="pillar-4-geometry.html">
+            <span class="pager-dir">Next Pillar →</span>
+            <span class="pager-title">Pillar IV · Geometry Processing (Ch 15–19)</span>
+          </a>
+        </nav>
+      </article>
+
+      <aside class="side-toc" aria-label="On this page">
+        <div class="toc-heading">Contents</div>
+        <ul class="toc-list" id="toc-desktop-list"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>COMP5411 · Pillar III Advanced Real-Time Rendering (Ch 11–14) · Offline Static Edition</span>
+      <span> Click <kbd>N</kbd> to open the Notation drawer · Hover over the dashed line term to view the definition </span>
+    </div>
+    <div class="footer-checker" aria-hidden="true"></div>
+  </footer>
+
+  <script src="assets/vendor/katex/katex.min.js"></script>
+  <script src="assets/vendor/katex/auto-render.min.js"></script>
+  <script src="assets/js/dictionary-data.js"></script>
+  <script src="assets/js/glossary-data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/pillar3-widgets.js"></script>
+</body>
+</html>
