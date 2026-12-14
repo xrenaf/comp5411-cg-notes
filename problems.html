@@ -9,8 +9,8 @@
 </head>
 <body>
   <header class="site-header">
-    <nav class="site-nav" aria-label="Primary Navigation">
-      <a class="nav-brand" href="index.html">
+    <div class="site-nav">
+      <a class="nav-brand" href="index.html" aria-label="COMP5411 Atlas home">
         <span class="brand-mark" aria-hidden="true">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
@@ -18,21 +18,28 @@
             <line x1="2" y1="8" x2="22" y2="16"/>
           </svg>
         </span>
-        <span>COMP5411 · CG Atlas</span>
+        <span class="nav-brand-name">COMP5411 Atlas</span>
       </a>
-      <div class="nav-links">
-        <a class="nav-link" href="index.html">Atlas</a>
-        <a class="nav-link" href="pillar-1-foundations.html">I. Foundations</a>
-        <a class="nav-link" href="pillar-2-pipeline.html">II. Pipeline</a>
-        <a class="nav-link" href="pillar-3-realtime-advanced.html">III. Advanced RT</a>
-        <a class="nav-link" href="pillar-4-geometry.html">IV. Geometry</a>
-        <a class="nav-link active" href="problems.html">Problem Lab</a>
+      <nav class="nav-links" aria-label="Course modules">
+        <a class="nav-link" href="pillar-1-foundations.html">Foundations</a>
+        <a class="nav-link" href="pillar-2-pipeline.html">Pipeline</a>
+        <a class="nav-link" href="pillar-3-realtime-advanced.html">Advanced RT</a>
+        <a class="nav-link" href="pillar-4-geometry.html">Geometry</a>
+        <a class="nav-link active" aria-current="page" href="problems.html">Problem Lab</a>
         <a class="nav-link" href="dictionary.html">Dictionary</a>
-      </div>
+      </nav>
       <div class="nav-actions">
-        <button type="button" class="btn-notation" data-open-notation>Dict / Notes <kbd>N</kbd></button>
+        <form class="site-search" role="search" aria-label="Search course notes">
+          <input class="site-search-input" type="search" aria-label="Find a topic" aria-controls="site-search-results" placeholder="Find a topic…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+          <button class="site-search-submit" type="submit">Search</button>
+          <div class="site-search-panel" hidden>
+            <p class="site-search-status" role="status"></p>
+            <ul id="site-search-results" class="site-search-results"></ul>
+          </div>
+        </form>
+        <button type="button" class="btn-notation" data-open-notation aria-label="Open dictionary and notation"><span class="notation-label">Dict / Notes</span><span class="notation-compact">Notes</span> <kbd>N</kbd></button>
       </div>
-    </nav>
+    </div>
   </header>
 
   <main class="page-wrap">
@@ -364,6 +371,7 @@
   <script src="assets/vendor/katex/auto-render.min.js"></script>
   <script src="assets/js/dictionary-data.js"></script>
   <script src="assets/js/glossary-data.js"></script>
+  <script src="assets/js/site-search-data.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>

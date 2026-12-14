@@ -187,8 +187,10 @@
 
     if (!links.length) return;
 
+    const header = document.querySelector('.site-header');
+
     function updateActive() {
-      const scrollY = window.scrollY + 120;
+      const scrollY = window.scrollY + (header?.offsetHeight || 0) + 28;
       let current = links[0];
       for (let i = 0; i < links.length; i++) {
         if (links[i].el.offsetTop <= scrollY) {
@@ -223,7 +225,7 @@
     return !file || file === currentPageFile();
   }
 
-  function jumpToAnchor(hashId) {
+  function jumpToAnchor(hashId, behavior = 'auto') {
     if (!hashId) return false;
     const el = document.getElementById(hashId);
     if (!el) return false;
@@ -234,7 +236,12 @@
       const allBtn = document.querySelector('[data-dict-group="all"]');
       if (allBtn) allBtn.click();
     }
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    let collapsed = el.closest('details:not([open])');
+    while (collapsed) {
+      collapsed.open = true;
+      collapsed = collapsed.parentElement.closest('details:not([open])');
+    }
+    el.scrollIntoView({ behavior, block: 'start' });
     el.classList.remove('jump-highlight');
     void el.offsetWidth;
     el.classList.add('jump-highlight');
@@ -244,6 +251,155 @@
       window.location.hash = hashId;
     }
     return true;
+  }
+
+  function normalizeSearch(text) {
+    return text.normalize('NFKD')
+      .replace(/\p{M}/gu, '')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  }
+
+  function initSiteSearch() {
+    const form = document.querySelector('.site-search');
+    if (!form) return;
+    const input = form.querySelector('.site-search-input');
+    const panel = form.querySelector('.site-search-panel');
+    const status = form.querySelector('.site-search-status');
+    const results = form.querySelector('.site-search-results');
+    const glossaryAliases = new Map();
+    let firstMatch;
+
+    glossaryList.forEach(({ href, name, id, symbol }) => {
+      const aliases = glossaryAliases.get(href) || [];
+      aliases.push(name, id, symbol);
+      glossaryAliases.set(href, aliases);
+    });
+
+    const dictionaryEntries = dictList.map(({ href, name, chapter, id, symbol, definition, intuition }) =>
+      [href, name, `Dictionary · ${chapter}`, 'term', [id, symbol].join(' '), [definition, intuition].join(' ')]
+    );
+    const entries = [...(window.CG_SEARCH_INDEX || []), ...dictionaryEntries]
+      .map(([href, title, context, kind, aliases, body]) => {
+        const name = normalizeSearch(title);
+        return {
+          href, title, context, kind, name,
+          compactName: name.replaceAll(' ', ''),
+          aliases: normalizeSearch([aliases, ...(glossaryAliases.get(href) || [])].join(' ')),
+          body: normalizeSearch(body)
+        };
+      });
+
+    function score(entry, query, words, compactQuery) {
+      const { name, compactName, aliases, body, kind } = entry;
+      const title = ' ' + name + ' ';
+      const phrase = ' ' + query + ' ';
+      const priority = kind === 'concept' ? 10 : kind === 'term' ? 6 : 0;
+      if (name === query || compactName === compactQuery) return 160 + priority;
+      if (title.includes(phrase)) return 130 + priority;
+      if ((' ' + aliases + ' ').includes(phrase)) return 108 + priority;
+      if (query.length >= 3 && compactName.includes(compactQuery)) return 98 + priority;
+
+      const hasWord = (text, word) => text.includes(' ' + word + (word.length <= 2 ? ' ' : ''));
+      const keywords = title + aliases + ' ';
+      const article = ' ' + body + ' ';
+      let points = 0;
+      for (const word of words) {
+        if (hasWord(title, word)) points += 18;
+        else if (hasWord(keywords, word)) points += 10;
+        else if (hasWord(article, word)) points += 1;
+        else return 0;
+      }
+      if (article.includes(phrase)) points += 8;
+      return Math.min(points, 86) + priority;
+    }
+
+    function updateResults() {
+      const query = normalizeSearch(input.value);
+      firstMatch = null;
+      results.replaceChildren();
+      if (!query) {
+        panel.hidden = true;
+        return;
+      }
+
+      const words = Array.from(new Set(query.split(' ')));
+      const compactQuery = query.replaceAll(' ', '');
+      const matches = entries
+        .map(entry => ({ entry, score: score(entry, query, words, compactQuery) }))
+        .filter(match => match.score > 0)
+        .sort((a, b) => b.score - a.score);
+      firstMatch = matches[0]?.entry;
+      matches.forEach(({ entry }) => {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        const context = document.createElement('small');
+        link.href = entry.href;
+        link.textContent = entry.title;
+        context.textContent = entry.context;
+        link.append(context);
+        item.append(link);
+        results.append(item);
+      });
+      status.textContent = matches.length
+        ? `${matches.length} result${matches.length === 1 ? '' : 's'}`
+        : 'No matching topics.';
+      panel.hidden = false;
+    }
+
+    function jumpToLocalResult(href) {
+      if (!isSamePageHref(href)) return false;
+      const { hash } = parseHref(href);
+      const target = document.getElementById(hash);
+      if (!target) return false;
+      panel.hidden = true;
+      input.blur();
+      if (location.hash !== '#' + hash) history.pushState(null, '', '#' + hash);
+      jumpToAnchor(hash, 'instant');
+      if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      return true;
+    }
+
+    input.addEventListener('input', updateResults);
+    input.addEventListener('focus', updateResults);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (panel.hidden) updateResults();
+      if (firstMatch && !jumpToLocalResult(firstMatch.href)) window.location.assign(firstMatch.href);
+    });
+
+    results.addEventListener('click', event => {
+      const link = event.target.closest('a');
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (jumpToLocalResult(link.getAttribute('href'))) event.preventDefault();
+    });
+    form.addEventListener('keydown', event => {
+      if (panel.hidden) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        input.focus();
+        panel.hidden = true;
+        return;
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      const links = Array.from(results.querySelectorAll('a'));
+      if (!links.length) return;
+      const current = links.indexOf(document.activeElement);
+      const next = event.key === 'ArrowDown'
+        ? links[current + 1] || links[0]
+        : links[current - 1] || links.at(-1);
+      event.preventDefault();
+      next.focus();
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!form.contains(event.target)) panel.hidden = true;
+    });
+    form.addEventListener('focusout', event => {
+      if (event.relatedTarget && !form.contains(event.relatedTarget)) panel.hidden = true;
+    });
   }
 
   /* ------------------------------------------------------------------------
@@ -797,7 +953,16 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    const header = document.querySelector('.site-header');
+    if (header) {
+      const measureHeader = () =>
+        document.documentElement.style.setProperty('--site-header-height', header.offsetHeight + 'px');
+      measureHeader();
+      if ('ResizeObserver' in window) new ResizeObserver(measureHeader).observe(header);
+      else window.addEventListener('resize', measureHeader);
+    }
     initDictionaryPage();
+    initSiteSearch();
     renderMath();
     initTOC();
     initGlossaryTooltips();
@@ -805,9 +970,13 @@
     initOlogGraph();
 
     // Support direct cross-page deep links like dictionary.html#dict-primitive
-    if (window.location.hash && window.location.hash.length > 1) {
-      const targetId = decodeURIComponent(window.location.hash.slice(1));
-      setTimeout(() => jumpToAnchor(targetId), 60);
+    const initialHash = window.location.hash;
+    if (initialHash.length > 1) {
+      const targetId = decodeURIComponent(initialHash.slice(1));
+      const fontsReady = document.fonts?.ready || Promise.resolve();
+      fontsReady.then(() => {
+        if (window.location.hash === initialHash) jumpToAnchor(targetId, 'instant');
+      });
     }
   });
 })();
